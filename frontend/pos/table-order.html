@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Table-side Ordering — Flavour Haven</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="/css/main.css">
+    <style>
+        body {
+            background: #0f0f1b;
+            color: var(--text);
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+        .header-bar {
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border-color);
+            padding: 16px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        .header-bar h2 {
+            margin: 0;
+            font-size: 1.15rem;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .table-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 16px;
+            padding: 20px;
+        }
+        .table-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px 10px;
+            text-align: center;
+            cursor: pointer;
+            transition: all var(--transition-fast);
+        }
+        .table-card:hover {
+            border-color: var(--primary);
+            transform: translateY(-2px);
+        }
+        .table-card.available {
+            border-left: 4px solid var(--success);
+        }
+        .table-card.occupied {
+            border-left: 4px solid var(--danger);
+            background: rgba(231, 76, 60, 0.03);
+        }
+        .table-card.reserved {
+            border-left: 4px solid var(--warning);
+            background: rgba(241, 196, 15, 0.03);
+        }
+        .table-card h3 {
+            margin: 0 0 6px 0;
+            font-size: 1.2rem;
+        }
+        .table-card small {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+        .order-flow-container {
+            display: grid;
+            grid-template-columns: 1.4fr 0.8fr;
+            height: calc(100vh - 60px);
+            overflow: hidden;
+        }
+        @media (max-width: 768px) {
+            .order-flow-container {
+                grid-template-columns: 1fr;
+            }
+            .cart-panel {
+                display: none; /* absolute popup toggled on mobile */
+            }
+        }
+        .menu-panel {
+            padding: 20px;
+            overflow-y: auto;
+            height: 100%;
+            box-sizing: border-box;
+        }
+        .cart-panel {
+            background: var(--bg-card);
+            border-left: 1px solid var(--border-color);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            height: 100%;
+            box-sizing: border-box;
+        }
+        .category-tabs {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding-bottom: 12px;
+            margin-bottom: 20px;
+        }
+        .category-tab {
+            padding: 8px 16px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            color: var(--text-muted);
+            cursor: pointer;
+            white-space: nowrap;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+        .category-tab.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+        .items-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 16px;
+        }
+        .item-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 12px;
+            cursor: pointer;
+            transition: all var(--transition-fast);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .item-card:hover {
+            border-color: var(--primary);
+        }
+        .item-card h4 {
+            margin: 0 0 4px 0;
+            font-size: 0.9rem;
+            line-height: 1.2;
+        }
+        .item-card span {
+            color: var(--primary);
+            font-weight: 700;
+            font-size: 0.9rem;
+        }
+        .cart-items {
+            flex-grow: 1;
+            overflow-y: auto;
+            margin-top: 16px;
+        }
+        .cart-item-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        .cart-item-qty {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .qty-btn {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid var(--border-color);
+            color: var(--text);
+            width: 24px;
+            height: 24px;
+            border-radius: 4px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="header-bar">
+        <h2 id="pageHeaderTitle"><i class="fas fa-tablet-alt"></i> Flavour Haven Waiter</h2>
+        <div>
+            <span id="activeWaiterName" style="font-weight:600; font-size:0.85rem; margin-right:12px;">Mike Waiter</span>
+            <button class="btn btn-outline btn-sm" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</button>
+        </div>
+    </div>
+
+    <!-- Screen 1: Table Floor Selection -->
+    <div id="tableSelectionScreen">
+        <div style="padding:20px 20px 0 20px;">
+            <h3 style="margin:0;">Select active table to take order:</h3>
+        </div>
+        <div class="table-grid" id="tablesGridContainer">
+            <!-- Tables rendered dynamically -->
+        </div>
+    </div>
+
+    <!-- Screen 2: Menu Order Entry (Hidden by default) -->
+    <div id="orderEntryScreen" style="display:none" class="order-flow-container">
+        <!-- Menu list -->
+        <div class="menu-panel">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                <button class="btn btn-outline btn-sm" onclick="showTableSelection()"><i class="fas fa-arrow-left"></i> Change Table</button>
+                <h3 id="orderTableTitle" style="margin:0; color:var(--primary)">Table #1</h3>
+            </div>
+            
+            <div class="category-tabs" id="menuCategories">
+                <!-- Categories loaded dynamically -->
+            </div>
+
+            <div class="items-grid" id="menuItemsGrid">
+                <!-- Items loaded dynamically -->
+            </div>
+        </div>
+
+        <!-- Checkout summary -->
+        <div class="cart-panel">
+            <h3 style="margin:0 0 12px 0; border-bottom:1px solid var(--border-color); padding-bottom:12px;">Order Summary</h3>
+            <div class="cart-items" id="cartItemsContainer">
+                <div class="empty-state" style="padding:40px 0;">
+                    <i class="fas fa-shopping-basket" style="font-size:2rem; color:var(--text-muted)"></i>
+                    <p>Tap items to add to order</p>
+                </div>
+            </div>
+            <div style="border-top:1px solid var(--border-color); padding-top:16px; margin-top:16px;">
+                <div style="display:flex; justify-content:space-between; margin-bottom:16px; font-weight:700; font-size:1.15rem;">
+                    <span>Total Amount</span>
+                    <span id="cartTotal">Rs. 0.00</span>
+                </div>
+                <button class="btn btn-primary" style="width:100%; padding:12px; font-weight:700;" onclick="submitWaiterOrder()" id="placeOrderBtn">Send to Kitchen</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/api.js"></script>
+    <script src="/js/utils.js"></script>
+    <script>
+        let currentWaiter = null;
+        let tables = [];
+        let menuItems = [];
+        let categories = [];
+        let selectedTable = null;
+        let cart = [];
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            currentWaiter = await checkAuth();
+            if (!currentWaiter) {
+                window.location.href = '/login.html';
+                return;
+            }
+
+            document.getElementById('activeWaiterName').textContent = currentWaiter.fullName;
+            loadTables();
+            loadMenuData();
+            setupSSE();
+        });
+
+        async function loadTables() {
+            const res = await API.get('/api/tables');
+            const container = document.getElementById('tablesGridContainer');
+            if (res && res.success) {
+                tables = res.data;
+                container.innerHTML = tables.map(t => {
+                    const statusClass = t.status.toLowerCase();
+                    return `
+                        <div class="table-card ${statusClass}" onclick="selectOrderTable(${t.id}, ${t.tableNumber})">
+                            <h3>Table ${t.tableNumber}</h3>
+                            <small>${t.status}</small>
+                        </div>
+                    `;
+                }).join('');
+            } else {
+                container.innerHTML = '<div style="color:var(--danger)">Failed to load floor tables.</div>';
+            }
+        }
+
+        async function loadMenuData() {
+            const catRes = await API.get('/api/menu/categories');
+            const itemRes = await API.get('/api/menu?availableOnly=true');
+
+            if (catRes && catRes.success) categories = catRes.data;
+            if (itemRes && itemRes.success) menuItems = itemRes.data;
+        }
+
+        function selectOrderTable(id, number) {
+            selectedTable = { id, number };
+            document.getElementById('tableSelectionScreen').style.display = 'none';
+            document.getElementById('orderEntryScreen').style.display = 'grid';
+            document.getElementById('orderTableTitle').textContent = `Table #${number}`;
+            cart = [];
+            renderCart();
+            renderCategories();
+            renderMenuItems('ALL');
+        }
+
+        function showTableSelection() {
+            document.getElementById('orderEntryScreen').style.display = 'none';
+            document.getElementById('tableSelectionScreen').style.display = 'block';
+            loadTables();
+        }
+
+        function renderCategories() {
+            const container = document.getElementById('menuCategories');
+            container.innerHTML = '<div class="category-tab active" onclick="switchCategory(this, \'ALL\')">All Items</div>' + 
+                categories.map(c => `<div class="category-tab" onclick="switchCategory(this, ${c.id})">${c.name}</div>`).join('');
+        }
+
+        function switchCategory(tab, catId) {
+            document.querySelectorAll('.category-tab').forEach(t => t.classList.remove('active'));
+            tab.classList.add('active');
+            renderMenuItems(catId);
+        }
+
+        function renderMenuItems(catId) {
+            const container = document.getElementById('menuItemsGrid');
+            let items = menuItems;
+            if (catId !== 'ALL') {
+                items = items.filter(i => i.categoryId === catId);
+            }
+
+            container.innerHTML = items.map(i => `
+                <div class="item-card" onclick="addToCart(${i.id}, '${i.name.replace(/'/g, "\\'")}', ${i.price})">
+                    <h4>${i.name}</h4>
+                    <span>Rs. ${parseInt(i.price)}</span>
+                </div>
+            `).join('');
+        }
+
+        function addToCart(id, name, price) {
+            const existing = cart.find(item => item.menuItemId === id);
+            if (existing) {
+                existing.quantity++;
+            } else {
+                cart.push({ menuItemId: id, name, price, quantity: 1 });
+            }
+            renderCart();
+        }
+
+        function updateQty(id, change) {
+            const item = cart.find(i => i.menuItemId === id);
+            if (!item) return;
+
+            item.quantity += change;
+            if (item.quantity <= 0) {
+                cart = cart.filter(i => i.menuItemId !== id);
+            }
+            renderCart();
+        }
+
+        function renderCart() {
+            const container = document.getElementById('cartItemsContainer');
+            const totalEl = document.getElementById('cartTotal');
+
+            if (cart.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state" style="padding:40px 0;">
+                        <i class="fas fa-shopping-basket" style="font-size:2rem; color:var(--text-muted)"></i>
+                        <p>Tap items to add to order</p>
+                    </div>
+                `;
+                totalEl.textContent = 'Rs. 0.00';
+                return;
+            }
+
+            let total = 0;
+            container.innerHTML = cart.map(i => {
+                total += i.price * i.quantity;
+                return `
+                    <div class="cart-item-row">
+                        <div>
+                            <span style="font-weight:600; font-size:0.9rem;">${i.name}</span><br>
+                            <span style="font-size:0.75rem; color:var(--text-muted);">Rs. ${parseInt(i.price)} each</span>
+                        </div>
+                        <div class="cart-item-qty">
+                            <button class="qty-btn" onclick="updateQty(${i.menuItemId}, -1)">-</button>
+                            <span style="font-weight:600; font-size:0.9rem;">${i.quantity}</span>
+                            <button class="qty-btn" onclick="updateQty(${i.menuItemId}, 1)">+</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            totalEl.textContent = formatPrice(total);
+        }
+
+        async function submitWaiterOrder() {
+            const btn = document.getElementById('placeOrderBtn');
+            if (cart.length === 0) {
+                showToast('Your order basket is empty.', 'error');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Dispatched to KDS...';
+
+            const payload = {
+                tableId: selectedTable.id,
+                orderType: 'DINE_IN',
+                paymentMethod: 'CASH',
+                items: cart.map(i => ({
+                    menuItemId: i.menuItemId,
+                    quantity: i.quantity,
+                    specialNote: ''
+                }))
+            };
+
+            const res = await API.post('/api/orders', payload);
+            if (res && res.success) {
+                showToast(`Order #${res.data.id} placed for Table ${selectedTable.number}!`, 'success');
+                showTableSelection();
+            } else {
+                showToast(res?.message || 'Failed to dispatch order.', 'error');
+            }
+            btn.disabled = false;
+            btn.innerHTML = 'Send to Kitchen';
+        }
+
+        async function logout() {
+            window.location.href = '/api/auth/logout';
+        }
+
+        let eventSource = null;
+
+        function setupSSE() {
+            if (eventSource) {
+                eventSource.close();
+            }
+            eventSource = new EventSource('/api/events/subscribe');
+            eventSource.onmessage = (event) => {
+                try {
+                    const payload = JSON.parse(event.data);
+                    console.log("SSE Event Received:", payload);
+                    if (payload.type === 'ORDER_CREATED' || payload.type === 'ORDER_UPDATED') {
+                        // Only load tables if we are on the selection screen
+                        if (document.getElementById('tableSelectionScreen').style.display !== 'none') {
+                            loadTables();
+                        }
+                    }
+                } catch (e) {
+                    console.error("Failed to parse SSE event data", e);
+                }
+            };
+            eventSource.onerror = (err) => {
+                console.warn("SSE connection lost. EventSource handles reconnect automatically.", err);
+            };
+        }
+
+        function handleVisibilityChange() {
+            if (document.hidden) {
+                if (eventSource) {
+                    console.log("Tab hidden, closing SSE connection.");
+                    eventSource.close();
+                    eventSource = null;
+                }
+            } else {
+                console.log("Tab visible, reconnecting SSE and reloading data.");
+                if (document.getElementById('tableSelectionScreen').style.display !== 'none') {
+                    loadTables();
+                }
+                setupSSE();
+            }
+        }
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+    </script>
+</body>
+</html>

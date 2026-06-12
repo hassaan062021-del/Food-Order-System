@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tables Floor Plan — Flavour Haven</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/pos.css">
+    <style>
+        .table-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+        .legend-bar {
+            display: flex;
+            gap: 16px;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .legend-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+        .dot-available { background: var(--success); }
+        .dot-occupied { background: var(--danger); }
+        .dot-reserved { background: var(--warning); }
+        .dot-maintenance { background: var(--text-muted); }
+
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.6);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            backdrop-filter: blur(5px);
+        }
+        .modal-content {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            width: 100%;
+            max-width: 450px;
+            padding: 30px;
+            box-shadow: var(--shadow-lg);
+            position: relative;
+        }
+        .close-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-size: 1.2rem;
+            cursor: pointer;
+        }
+        .close-btn:hover { color: var(--text); }
+        .modal-title {
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin-bottom: 20px;
+            color: var(--text);
+        }
+        .btn-group-vertical {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 20px;
+        }
+        .merge-banner {
+            background: rgba(232, 126, 4, 0.1);
+            border: 1px solid rgba(232, 126, 4, 0.2);
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 0.9rem;
+            display: none;
+            justify-content: space-between;
+            align-items: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="pos-layout">
+        <!-- Sidebar -->
+        <div class="pos-sidebar">
+            <div class="sidebar-brand">
+                <h2><i class="fas fa-fire"></i> Flavour Haven</h2>
+                <small>Staff POS Panel</small>
+            </div>
+            <ul class="sidebar-nav">
+                <li><a href="/pos/index.html"><i class="fas fa-chart-line"></i> Dashboard</a></li>
+                <li><a href="/pos/tables.html" class="active"><i class="fas fa-chair"></i> Tables</a></li>
+                <li><a href="/pos/orders.html"><i class="fas fa-list-check"></i> Orders</a></li>
+                <li><a href="/pos/menu-manage.html"><i class="fas fa-utensils"></i> Menu Items</a></li>
+                <li><a href="/pos/inventory.html"><i class="fas fa-boxes-stacked"></i> Inventory</a></li>
+                <li><a href="/pos/shifts.html"><i class="fas fa-cash-register"></i> Shift Drawer</a></li>
+                <li><a href="/pos/billing.html"><i class="fas fa-calculator"></i> Billing</a></li>
+                <li><a href="/pos/reports.html"><i class="fas fa-chart-pie"></i> Reports</a></li>
+                <li><a href="/pos/users.html" id="staffLink"><i class="fas fa-user-gear"></i> Staff</a></li>
+            </ul>
+            <div class="sidebar-footer">
+                <div class="sidebar-user">
+                    <div class="avatar" id="userAvatar">S</div>
+                    <div class="user-info">
+                        <div class="user-name" id="userName">Staff Member</div>
+                        <div class="user-role" id="userRole">Waiter</div>
+                    </div>
+                </div>
+                <a href="/api/auth/logout" class="btn btn-ghost btn-sm mt-1" style="width: 100%; display: flex; align-items:center; justify-content:center; gap: 8px;"><i class="fas fa-sign-out-alt"></i> Logout</a>
+            </div>
+        </div>
+
+        <!-- Main Panel -->
+        <div class="pos-main">
+            <div class="pos-header">
+                <div class="pos-title">
+                    <h1>Restaurant Tables</h1>
+                    <small>Real-time visual table statuses, merging and assignments</small>
+                </div>
+                <div class="table-actions-header" style="display: flex; gap: 8px;">
+                    <button class="btn btn-primary" onclick="initMergeMode()" id="mergeModeBtn"><i class="fas fa-link"></i> Merge Tables</button>
+                    <button class="btn btn-outline" onclick="openAddTableModal()" id="addTableBtn"><i class="fas fa-plus"></i> Add Table</button>
+                </div>
+            </div>
+
+            <!-- Merge Active Banner -->
+            <div class="merge-banner" id="mergeBanner">
+                <span><i class="fas fa-info-circle"></i> <strong>Merge Mode</strong>: Select tables to merge, then click Confirm.</span>
+                <div>
+                    <button class="btn btn-primary btn-sm" onclick="confirmMerge()">Confirm</button>
+                    <button class="btn btn-ghost btn-sm" onclick="cancelMergeMode()">Cancel</button>
+                </div>
+            </div>
+
+            <div class="table-controls">
+                <div class="legend-bar">
+                    <div class="legend-item"><div class="legend-dot dot-available"></div> Available</div>
+                    <div class="legend-item"><div class="legend-dot dot-occupied"></div> Occupied</div>
+                    <div class="legend-item"><div class="legend-dot dot-reserved"></div> Reserved</div>
+                    <div class="legend-item"><div class="legend-dot dot-maintenance"></div> Maintenance</div>
+                </div>
+                <div>
+                    <button class="btn btn-outline btn-sm" onclick="loadTables()"><i class="fas fa-sync"></i> Refresh Grid</button>
+                </div>
+            </div>
+
+            <!-- Visual Tables Floor Plan Grid -->
+            <div class="table-floor" id="tablesGrid">
+                <!-- Tables loaded dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Table Options Modal -->
+    <div class="modal" id="tableModal">
+        <div class="modal-content">
+            <button class="close-btn" onclick="closeModal()"><i class="fas fa-times"></i></button>
+            <div class="modal-title" id="modalTitle">Table #1</div>
+            
+            <div style="margin-bottom: 20px;">
+                <label class="form-label" style="display:block; margin-bottom:8px">Change Status</label>
+                <select class="form-control" id="statusSelect" onchange="updateTableStatus()">
+                    <option value="AVAILABLE">Available</option>
+                    <option value="OCCUPIED">Occupied</option>
+                    <option value="RESERVED">Reserved</option>
+                    <option value="MAINTENANCE">Maintenance</option>
+                </select>
+            </div>
+
+            <div class="btn-group-vertical">
+                <button class="btn btn-primary" id="viewOrderBtn" onclick="viewOrder()"><i class="fas fa-file-invoice"></i> View Order</button>
+                <button class="btn btn-primary" id="takeOrderBtn" onclick="takeOrder()"><i class="fas fa-utensils"></i> Take Order</button>
+                <button class="btn btn-outline" id="viewBillingBtn" onclick="goToBilling()"><i class="fas fa-calculator"></i> Proceed to Checkout</button>
+                <button class="btn btn-danger" id="splitTableBtn" onclick="splitTable()"><i class="fas fa-unlink"></i> Split Merged Table</button>
+                <button class="btn btn-danger" id="deleteTableBtn" onclick="deleteTable()"><i class="fas fa-trash-alt"></i> Remove Table</button>
+                <button class="btn btn-outline" onclick="closeModal()">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Table Modal -->
+    <div class="modal" id="addTableModal">
+        <div class="modal-content">
+            <button class="close-btn" onclick="closeAddTableModal()"><i class="fas fa-times"></i></button>
+            <div class="modal-title">Add New Table</div>
+            
+            <form id="addTableForm" onsubmit="handleAddTable(event)">
+                <div class="form-group">
+                    <label class="form-label" for="addTableNumber">Table Number (Leave empty for auto)</label>
+                    <input type="number" id="addTableNumber" class="form-control" placeholder="e.g. 16">
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label" for="addTableCapacity">Capacity</label>
+                    <input type="number" id="addTableCapacity" class="form-control" value="4" min="1" required>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label" for="addTableZone">Zone</label>
+                    <select id="addTableZone" class="form-control">
+                        <option value="Main">Main</option>
+                        <option value="Terrace">Terrace</option>
+                        <option value="VIP">VIP</option>
+                        <option value="Window">Window</option>
+                    </select>
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-ghost" onclick="closeAddTableModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="saveTableBtn">Save Table</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/js/api.js"></script>
+    <script src="/js/utils.js"></script>
+    <script>
+        let tables = [];
+        let selectedTable = null;
+        let mergeModeActive = false;
+        let mergeSelections = [];
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            const user = await checkAuth();
+            if (!user) {
+                window.location.href = '/login.html';
+                return;
+            }
+            window.currentUser = user;
+
+            if (user.role !== 'ROLE_ADMIN') {
+                const staffLink = document.getElementById('staffLink');
+                if (staffLink) staffLink.parentElement.style.display = 'none';
+            }
+
+            // Hide add/delete table buttons for non-managers/non-admins
+            if (user.role !== 'ROLE_ADMIN' && user.role !== 'ROLE_MANAGER') {
+                const addBtn = document.getElementById('addTableBtn');
+                if (addBtn) addBtn.style.display = 'none';
+                
+                const delBtn = document.getElementById('deleteTableBtn');
+                if (delBtn) delBtn.style.display = 'none';
+            }
+
+            document.getElementById('userName').textContent = user.fullName;
+            document.getElementById('userRole').textContent = user.role.replace('ROLE_', '');
+            document.getElementById('userAvatar').textContent = user.fullName.charAt(0).toUpperCase();
+
+            loadTables();
+            setupSSE();
+        });
+
+        async function loadTables() {
+            const res = await API.get('/api/tables');
+            if (res && res.success) {
+                tables = res.data;
+                renderTables();
+            } else {
+                showToast('Failed to load table configurations.', 'error');
+            }
+        }
+
+        function renderTables() {
+            const grid = document.getElementById('tablesGrid');
+            grid.innerHTML = tables.map(table => {
+                const status = table.status.toLowerCase();
+                const isSelected = mergeSelections.includes(table.id) ? 'selected' : '';
+                const mergedText = table.mergedWithId ? `<span class="table-zone" style="color:var(--primary); font-weight:600"><i class="fas fa-link"></i> Merged w/#${table.mergedWithId}</span>` : '';
+                
+                return `
+                    <div class="table-item ${status} ${isSelected}" onclick="handleTableClick(${table.id}, ${table.mergedWithId || 'null'})">
+                        <div class="table-status-dot"></div>
+                        <div class="table-num">#${table.tableNumber}</div>
+                        <div class="table-cap"><i class="fas fa-users"></i> Cap: ${table.capacity}</div>
+                        <div class="table-zone">${table.zone || 'Main'}</div>
+                        ${mergedText}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function handleTableClick(id, mergedWithId) {
+            if (mergeModeActive) {
+                toggleMergeSelection(id);
+                return;
+            }
+
+            selectedTable = tables.find(t => t.id === id);
+            if (!selectedTable) return;
+
+            document.getElementById('modalTitle').textContent = `Table #${selectedTable.tableNumber} Options`;
+            document.getElementById('statusSelect').value = selectedTable.status;
+            
+            // Show split option only if merged
+            const splitBtn = document.getElementById('splitTableBtn');
+            if (selectedTable.mergedWithId) {
+                splitBtn.style.display = 'block';
+            } else {
+                splitBtn.style.display = 'none';
+            }
+
+            // Show view order button only if table has an active order
+            const viewOrderBtn = document.getElementById('viewOrderBtn');
+            if (selectedTable.currentOrderId) {
+                viewOrderBtn.style.display = 'block';
+            } else {
+                viewOrderBtn.style.display = 'none';
+            }
+
+            // Show remove table button only for Admin and Manager
+            const delBtn = document.getElementById('deleteTableBtn');
+            if (window.currentUser && (window.currentUser.role === 'ROLE_ADMIN' || window.currentUser.role === 'ROLE_MANAGER')) {
+                delBtn.style.display = 'block';
+            } else {
+                delBtn.style.display = 'none';
+            }
+
+            // Show billing checkout link only if occupied
+            const viewBillBtn = document.getElementById('viewBillingBtn');
+            if (selectedTable.status === 'OCCUPIED') {
+                viewBillBtn.style.display = 'block';
+            } else {
+                viewBillBtn.style.display = 'none';
+            }
+
+            // Hide take order button if table is in maintenance
+            const takeOrderBtn = document.getElementById('takeOrderBtn');
+            if (selectedTable.status !== 'MAINTENANCE') {
+                takeOrderBtn.style.display = 'block';
+            } else {
+                takeOrderBtn.style.display = 'none';
+            }
+
+            document.getElementById('tableModal').style.display = 'flex';
+        }
+
+        async function takeOrder() {
+            if (!selectedTable) return;
+            
+            // Auto-occupy the table if it was available/reserved
+            if (selectedTable.status === 'AVAILABLE' || selectedTable.status === 'RESERVED') {
+                await API.put(`/api/tables/${selectedTable.id}/status`, { status: 'OCCUPIED' });
+            }
+            
+            sessionStorage.setItem('pos_table_id', selectedTable.id);
+            sessionStorage.setItem('pos_table_number', selectedTable.tableNumber);
+            sessionStorage.removeItem('pos_walkin');
+            
+            window.location.href = '/menu.html';
+        }
+
+        function viewOrder() {
+            if (selectedTable && selectedTable.currentOrderId) {
+                window.location.href = `/pos/orders.html?orderId=${selectedTable.currentOrderId}`;
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('tableModal').style.display = 'none';
+            selectedTable = null;
+        }
+
+        async function updateTableStatus() {
+            if (!selectedTable) return;
+            const newStatus = document.getElementById('statusSelect').value;
+            const res = await API.put(`/api/tables/${selectedTable.id}/status`, { status: newStatus });
+            if (res && res.success) {
+                showToast(`Table status updated to ${newStatus}`, 'success');
+                closeModal();
+                loadTables();
+            } else {
+                showToast(res?.message || 'Failed to update table status', 'error');
+            }
+        }
+
+        function initMergeMode() {
+            mergeModeActive = true;
+            mergeSelections = [];
+            document.getElementById('mergeBanner').style.display = 'flex';
+            document.getElementById('mergeModeBtn').disabled = true;
+        }
+
+        function cancelMergeMode() {
+            mergeModeActive = false;
+            mergeSelections = [];
+            document.getElementById('mergeBanner').style.display = 'none';
+            document.getElementById('mergeModeBtn').disabled = false;
+            renderTables();
+        }
+
+        function toggleMergeSelection(id) {
+            const table = tables.find(t => t.id === id);
+            if (table.mergedWithId) {
+                showToast('This table is already merged. Split it first.', 'warning');
+                return;
+            }
+            if (table.status === 'MAINTENANCE') {
+                showToast('Cannot merge table in maintenance.', 'warning');
+                return;
+            }
+
+            const index = mergeSelections.indexOf(id);
+            if (index > -1) {
+                mergeSelections.splice(index, 1);
+            } else {
+                mergeSelections.push(id);
+            }
+            renderTables();
+        }
+
+        async function confirmMerge() {
+            if (mergeSelections.length < 2) {
+                showToast('Please select at least 2 tables to merge.', 'warning');
+                return;
+            }
+
+            const res = await API.post('/api/tables/merge', { tableIds: mergeSelections });
+            if (res && res.success) {
+                showToast('Tables merged successfully!', 'success');
+                cancelMergeMode();
+                loadTables();
+            } else {
+                showToast(res?.message || 'Failed to merge tables.', 'error');
+            }
+        }
+
+        async function splitTable() {
+            if (!selectedTable) return;
+            const res = await API.post(`/api/tables/${selectedTable.id}/split`);
+            if (res && res.success) {
+                showToast('Tables split successfully!', 'success');
+                closeModal();
+                loadTables();
+            } else {
+                showToast(res?.message || 'Failed to split tables.', 'error');
+            }
+        }
+
+        function goToBilling() {
+            if (selectedTable) {
+                window.location.href = `/pos/billing.html?tableId=${selectedTable.id}`;
+            }
+        }
+
+        function openAddTableModal() {
+            document.getElementById('addTableForm').reset();
+            document.getElementById('addTableModal').style.display = 'flex';
+        }
+
+        function closeAddTableModal() {
+            document.getElementById('addTableModal').style.display = 'none';
+        }
+
+        async function handleAddTable(e) {
+            e.preventDefault();
+            const saveBtn = document.getElementById('saveTableBtn');
+            saveBtn.disabled = true;
+            saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+
+            const numVal = document.getElementById('addTableNumber').value;
+            const payload = {
+                tableNumber: numVal ? parseInt(numVal) : null,
+                capacity: parseInt(document.getElementById('addTableCapacity').value),
+                zone: document.getElementById('addTableZone').value,
+                status: 'AVAILABLE'
+            };
+
+            const res = await API.post('/api/tables', payload);
+            if (res && res.success) {
+                showToast('Table added successfully!', 'success');
+                closeAddTableModal();
+                loadTables();
+            } else {
+                showToast(res?.message || 'Failed to add table.', 'error');
+            }
+            saveBtn.disabled = false;
+            saveBtn.innerHTML = 'Save Table';
+        }
+
+        async function deleteTable() {
+            if (!selectedTable) return;
+            if (confirm(`Are you sure you want to remove Table #${selectedTable.tableNumber}?`)) {
+                const res = await API.delete(`/api/tables/${selectedTable.id}`);
+                if (res && res.success) {
+                    showToast('Table removed successfully!', 'success');
+                    closeModal();
+                    loadTables();
+                } else {
+                    showToast(res?.message || 'Failed to remove table.', 'error');
+                }
+            }
+        }
+
+        let eventSource = null;
+
+        function setupSSE() {
+            if (eventSource) {
+                eventSource.close();
+            }
+            eventSource = new EventSource('/api/events/subscribe');
+            eventSource.onmessage = (event) => {
+                try {
+                    const payload = JSON.parse(event.data);
+                    console.log("SSE Event Received:", payload);
+                    if (payload.type === 'ORDER_CREATED' || payload.type === 'ORDER_UPDATED') {
+                        loadTables();
+                    }
+                } catch (e) {
+                    console.error("Failed to parse SSE event data", e);
+                }
+            };
+            eventSource.onerror = (err) => {
+                console.warn("SSE connection lost. EventSource handles reconnect automatically.", err);
+            };
+        }
+
+        function handleVisibilityChange() {
+            if (document.hidden) {
+                if (eventSource) {
+                    console.log("Tab hidden, closing SSE connection.");
+                    eventSource.close();
+                    eventSource = null;
+                }
+            } else {
+                console.log("Tab visible, reconnecting SSE and reloading data.");
+                loadTables();
+                setupSSE();
+            }
+        }
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+    </script>
+</body>
+</html>

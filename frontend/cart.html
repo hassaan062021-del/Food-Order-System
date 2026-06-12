@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cart — Flavour Haven</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/customer.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <a href="/" class="navbar-brand"><i class="fas fa-fire brand-icon"></i> Flavour Haven</a>
+            <button class="menu-toggle" id="menuToggle"><i class="fas fa-bars"></i></button>
+            <ul class="navbar-nav" id="navMenu">
+                <li><a href="/"><i class="fas fa-home"></i> Home</a></li>
+                <li><a href="/menu.html"><i class="fas fa-utensils"></i> Menu</a></li>
+                <li><a href="/cart.html" class="active cart-badge"><i class="fas fa-shopping-cart"></i> Cart <span class="cart-count" style="display:none">0</span></a></li>
+                <li><a href="/orders.html"><i class="fas fa-receipt"></i> Order Status</a></li>
+                <li id="authNav"><a href="/login.html" class="btn btn-primary btn-sm">Login</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="page-content">
+        <div class="container cart-page">
+            <div class="section-header">
+                <div>
+                    <h1 class="section-title"><i class="fas fa-shopping-cart" style="color:var(--primary)"></i> Your Cart</h1>
+                    <p class="section-subtitle" id="cartSubtitle">Review your items before placing your order</p>
+                </div>
+                <button class="btn btn-ghost btn-sm" onclick="clearCart()"><i class="fas fa-trash"></i> Clear Cart</button>
+            </div>
+
+            <div id="cartItems"></div>
+
+            <div class="cart-summary" id="cartSummary" style="display:none">
+                <div class="cart-summary-row"><span>Subtotal</span><span id="subtotal"></span></div>
+                <div class="cart-summary-row"><span id="taxRateLabel">GST Tax (16%)</span><span id="taxAmount"></span></div>
+                <div class="cart-summary-row total"><span>Total</span><span class="price" id="totalAmount"></span></div>
+                <div style="margin-top:20px">
+                    <label class="form-label" style="display:block; margin-bottom: 6px; font-weight:600;">Customer Name</label>
+                    <input type="text" id="customerNameInput" class="form-control" style="margin-bottom:12px" placeholder="Enter customer name..." required>
+                    
+                    <label class="form-label" style="display:block; margin-bottom: 6px; font-weight:600;">Order Type</label>
+                    <select class="form-control" id="orderType" style="margin-bottom:12px">
+                        <option value="DINE_IN">Dine In</option>
+                        <option value="TAKEAWAY">Takeaway</option>
+                        <option value="ONLINE">Online Order</option>
+                    </select>
+
+                    <div id="tableSelectGroup" style="display:none; margin-bottom:12px;">
+                        <label class="form-label" style="display:block; margin-bottom: 6px; font-weight:600;">Table Number</label>
+                        <select class="form-control" id="orderTable">
+                            <option value="">Leave blank / Default (None)</option>
+                            <!-- Loaded dynamically -->
+                        </select>
+                    </div>
+
+                    <label class="form-label" style="display:block; margin-bottom: 6px; font-weight:600;">Payment Method</label>
+                    <select class="form-control" id="paymentMethodSelect" style="margin-bottom:12px" onchange="renderCart()">
+                        <option value="CASH">Cash</option>
+                        <option value="CARD">Card</option>
+                        <option value="ONLINE">Online Payment</option>
+                    </select>
+                    
+                    <button class="btn btn-primary btn-lg" style="width:100%" onclick="placeOrder()" id="placeOrderBtn">
+                        <i class="fas fa-check-circle"></i> Place Order
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/api.js"></script>
+    <script src="/js/utils.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            renderCart();
+            
+            const orderTypeSel = document.getElementById('orderType');
+            const tableGroup = document.getElementById('tableSelectGroup');
+            const orderTableSelect = document.getElementById('orderTable');
+
+            // Handle dropdown change event immediately
+            orderTypeSel.addEventListener('change', (e) => {
+                if (e.target.value === 'DINE_IN') {
+                    tableGroup.style.display = 'block';
+                } else {
+                    tableGroup.style.display = 'none';
+                }
+            });
+
+            // Set initial visibility based on default option
+            if (orderTypeSel.value === 'DINE_IN') {
+                tableGroup.style.display = 'block';
+            } else {
+                tableGroup.style.display = 'none';
+            }
+
+            // Check auth status
+            const user = await checkAuth();
+            if (user) {
+                document.getElementById('authNav').innerHTML = `<a href="/api/auth/logout" class="btn btn-ghost btn-sm"><i class="fas fa-sign-out-alt"></i> Logout</a>`;
+                document.getElementById('customerNameInput').value = user.fullName;
+            }
+            
+            // Check Staff Order Mode from session storage immediately
+            const tableId = sessionStorage.getItem('pos_table_id');
+            const walkin = sessionStorage.getItem('pos_walkin');
+            
+            if (tableId) {
+                orderTypeSel.value = 'DINE_IN';
+                tableGroup.style.display = 'block';
+                
+                // Show info badge
+                const subtitle = document.getElementById('cartSubtitle');
+                subtitle.innerHTML = `<span style="color:var(--primary); font-weight:600;"><i class="fas fa-utensils"></i> Placing order for Table #${sessionStorage.getItem('pos_table_number')}</span>`;
+            } else if (walkin) {
+                orderTypeSel.value = 'TAKEAWAY';
+                tableGroup.style.display = 'none';
+                
+                // Show info badge
+                const subtitle = document.getElementById('cartSubtitle');
+                subtitle.innerHTML = `<span style="color:var(--primary); font-weight:600;"><i class="fas fa-walking"></i> Placing Walk-in Takeaway Order</span>`;
+            }
+
+            // Load tables list for Dine-In selection asynchronously and safely
+            API.get('/api/tables').then(tableRes => {
+                if (tableRes && tableRes.success && Array.isArray(tableRes.data)) {
+                    // Reset dropdown to default option
+                    orderTableSelect.innerHTML = '<option value="">Leave blank / Default (None)</option>';
+                    tableRes.data.forEach(t => {
+                        const option = document.createElement('option');
+                        option.value = t.id;
+                        option.textContent = `Table #${t.tableNumber} (${t.status}) - Cap: ${t.capacity}`;
+                        orderTableSelect.appendChild(option);
+                    });
+
+                    // Set value if tableId is in sessionStorage
+                    if (tableId) {
+                        orderTableSelect.value = tableId;
+                    }
+                }
+            }).catch(err => console.error('Failed to load tables list:', err));
+        });
+
+        function renderCart() {
+            const items = Cart.getItems();
+            const container = document.getElementById('cartItems');
+            const summary = document.getElementById('cartSummary');
+
+            if (items.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fas fa-shopping-cart"></i>
+                        <h3>Your cart is empty</h3>
+                        <p>Browse our menu to add delicious items</p>
+                        <a href="/menu.html" class="btn btn-primary mt-2"><i class="fas fa-utensils"></i> Browse Menu</a>
+                    </div>`;
+                summary.style.display = 'none';
+                return;
+            }
+
+            container.innerHTML = items.map(item => `
+                <div class="cart-item">
+                    <img class="cart-item-img" src="${item.menuItemImage || 'https://placehold.co/80x80/1a1a2e/e87e04?text=...'}" alt="${item.menuItemName}" onerror="this.onerror=null; this.src=getSvgPlaceholder('')">
+                    <div class="cart-item-info">
+                        <div class="cart-item-name">${item.menuItemName}</div>
+                        <div class="cart-item-price">${formatPrice(item.unitPrice)} each</div>
+                    </div>
+                    <div class="quantity-control">
+                        <button onclick="updateQty(${item.menuItemId}, ${item.quantity - 1})"><i class="fas fa-minus"></i></button>
+                        <span class="qty-value">${item.quantity}</span>
+                        <button onclick="updateQty(${item.menuItemId}, ${item.quantity + 1})"><i class="fas fa-plus"></i></button>
+                    </div>
+                    <div class="cart-item-total">${formatPrice(item.unitPrice * item.quantity)}</div>
+                    <button class="cart-item-remove" onclick="removeItem(${item.menuItemId})"><i class="fas fa-trash-alt"></i></button>
+                </div>
+            `).join('');
+
+            const subtotal = Cart.getTotal();
+            const payMethod = document.getElementById('paymentMethodSelect')?.value || 'CASH';
+            const rate = payMethod === 'CARD' ? 0.05 : 0.16;
+            const tax = subtotal * rate;
+
+            document.getElementById('taxRateLabel').textContent = `GST Tax (${rate * 100}%)`;
+            document.getElementById('subtotal').textContent = formatPrice(subtotal);
+            document.getElementById('taxAmount').textContent = formatPrice(tax);
+            document.getElementById('totalAmount').textContent = formatPrice(subtotal + tax);
+            summary.style.display = 'block';
+        }
+
+        function updateQty(id, qty) { Cart.updateQuantity(id, qty); renderCart(); }
+        function removeItem(id) { Cart.removeItem(id); renderCart(); showToast('Item removed', 'warning'); }
+        function clearCart() { Cart.clear(); renderCart(); showToast('Cart cleared', 'info'); }
+
+        async function placeOrder() {
+            const items = Cart.getItems();
+            if (items.length === 0) return;
+
+            const customerName = document.getElementById('customerNameInput').value.trim();
+            if (!customerName) {
+                showToast('Please enter a customer name.', 'error');
+                return;
+            }
+
+            const btn = document.getElementById('placeOrderBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Placing Order...';
+
+            const sessionTableId = sessionStorage.getItem('pos_table_id');
+            const walkin = sessionStorage.getItem('pos_walkin');
+
+            let finalTableId = sessionTableId;
+            if (!finalTableId && document.getElementById('orderType').value === 'DINE_IN') {
+                const dropdownTableVal = document.getElementById('orderTable').value;
+                if (dropdownTableVal) {
+                    finalTableId = dropdownTableVal;
+                }
+            }
+
+            const orderData = {
+                orderType: document.getElementById('orderType').value,
+                customerName: customerName,
+                paymentMethod: document.getElementById('paymentMethodSelect').value,
+                items: items.map(i => ({
+                    menuItemId: i.menuItemId,
+                    quantity: i.quantity
+                }))
+            };
+
+            if (finalTableId) {
+                orderData.tableId = parseInt(finalTableId);
+            }
+
+            const res = await API.post('/api/orders', orderData);
+            if (res && res.success) {
+                Cart.clear();
+                showToast('Order placed successfully!', 'success');
+                
+                sessionStorage.removeItem('pos_table_id');
+                sessionStorage.removeItem('pos_table_number');
+                sessionStorage.removeItem('pos_walkin');
+
+                setTimeout(() => {
+                    if (sessionTableId) {
+                        window.location.href = '/pos/tables.html';
+                    } else if (walkin) {
+                        window.location.href = `/pos/billing.html?orderId=${res.data.id}`;
+                    } else {
+                        window.location.href = '/orders.html';
+                    }
+                }, 1000);
+            } else {
+                showToast(res?.message || 'Please login to place an order', 'error');
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-check-circle"></i> Place Order';
+            }
+        }
+    </script>
+</body>
+</html>

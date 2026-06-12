@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kitchen Display System — Flavour Haven</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/kitchen.css">
+    <style>
+        /* CSS overrides for extra responsiveness */
+        .kitchen-title-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 16px;
+            margin-bottom: 24px;
+        }
+        .kitchen-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 24px;
+            min-height: 80vh;
+        }
+        @media (max-width: 900px) {
+            .kitchen-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .kitchen-column {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            max-height: 85vh;
+            overflow-y: auto;
+        }
+        .kitchen-column-header {
+            font-size: 1.1rem;
+            font-weight: 700;
+            padding-bottom: 12px;
+            border-bottom: 2px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .kitchen-column-header span {
+            font-size: 0.8rem;
+            background: rgba(255,255,255,0.08);
+            padding: 4px 8px;
+            border-radius: 6px;
+            color: var(--text-muted);
+        }
+        .kitchen-order-card {
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            transition: all var(--transition-fast);
+        }
+        .kitchen-order-card:hover {
+            border-color: rgba(232, 126, 4, 0.2);
+        }
+        .order-meta-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            padding-bottom: 8px;
+        }
+        .order-item-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .order-item-element {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.95rem;
+        }
+        .order-item-element.done span {
+            text-decoration: line-through;
+            color: var(--text-muted);
+        }
+        .card-actions {
+            margin-top: 8px;
+            border-top: 1px solid rgba(255,255,255,0.05);
+            padding-top: 12px;
+        }
+        .audio-toggle {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid var(--border-color);
+            padding: 8px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            color: var(--text-secondary);
+        }
+        .audio-toggle.active {
+            color: var(--primary);
+            border-color: var(--primary);
+        }
+    </style>
+</head>
+<body>
+    <div class="kitchen-layout">
+        <!-- Title bar -->
+        <div class="kitchen-title-bar">
+            <div>
+                <h1 style="font-size: 1.8rem; font-weight:700;"><i class="fas fa-fire-burner" style="color:var(--primary)"></i> Kitchen Display Panel</h1>
+                <p style="color:var(--text-muted); font-size:0.85rem; margin-top:4px;">Live order preparation tracking</p>
+            </div>
+            <div style="display:flex; gap:12px; align-items:center">
+                <select class="form-control" id="stationFilter" onchange="renderKitchenBoard()" style="max-width:180px; padding:8px 12px; background:rgba(255,255,255,0.05); border:1px solid var(--border-color); color:var(--text); font-weight:600; border-radius:8px;">
+                    <option value="ALL">All Stations</option>
+                    <option value="KITCHEN">Main Kitchen</option>
+                    <option value="FRYER">Fryer Station</option>
+                    <option value="OVEN">Wood-fired Oven</option>
+                    <option value="BEVERAGES">Beverages Bar</option>
+                    <option value="DESSERTS">Dessert Station</option>
+                </select>
+                <button class="audio-toggle active" id="audioToggle" onclick="toggleAudio()"><i class="fas fa-volume-up"></i> Alerts On</button>
+                <a href="/login.html" class="btn btn-ghost btn-sm"><i class="fas fa-sign-out-alt"></i> Logout</a>
+            </div>
+        </div>
+
+        <!-- Kanban Board -->
+        <div class="kitchen-grid">
+            <!-- Column 1: New / Confirmed -->
+            <div class="kitchen-column">
+                <div class="kitchen-column-header">
+                    Queue (Confirmed)
+                    <span id="queueCount">0 orders</span>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:16px;" id="queueCol">
+                    <!-- Cards here -->
+                </div>
+            </div>
+
+            <!-- Column 2: Cooking -->
+            <div class="kitchen-column">
+                <div class="kitchen-column-header">
+                    Cooking (Preparing)
+                    <span id="cookingCount">0 orders</span>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:16px;" id="cookingCol">
+                    <!-- Cards here -->
+                </div>
+            </div>
+
+            <!-- Column 3: Ready -->
+            <div class="kitchen-column">
+                <div class="kitchen-column-header">
+                    Ready for Pickup
+                    <span id="readyCount">0 orders</span>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:16px;" id="readyCol">
+                    <!-- Cards here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Web audio API beeper for notifications -->
+    <script>
+        let audioEnabled = true;
+        let previousOrdersCount = 0;
+
+        function toggleAudio() {
+            audioEnabled = !audioEnabled;
+            const btn = document.getElementById('audioToggle');
+            if (audioEnabled) {
+                btn.className = 'audio-toggle active';
+                btn.innerHTML = '<i class="fas fa-volume-up"></i> Alerts On';
+            } else {
+                btn.className = 'audio-toggle';
+                btn.innerHTML = '<i class="fas fa-volume-mute"></i> Alerts Off';
+            }
+        }
+
+        function playChime(freq, duration) {
+            try {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+                
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(freq, audioCtx.currentTime); 
+                gainNode.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                
+                oscillator.start();
+                oscillator.stop(audioCtx.currentTime + duration);
+            } catch (err) {
+                console.error("Web Audio failed", err);
+            }
+        }
+
+        function playAlert() {
+            if (!audioEnabled) return;
+            // Play double ding chime: 523.25 Hz (C5) and 659.25 Hz (E5)
+            playChime(523.25, 0.4);
+            setTimeout(() => playChime(659.25, 0.5), 180);
+        }
+
+        function speakOrder(order) {
+            if (!audioEnabled) return;
+            try {
+                const label = order.tableNumber ? `Table ${order.tableNumber}` : `${order.orderType}`;
+                let text = `New order number ${order.id} for ${label}. `;
+                const itemsText = order.items.map(item => `${item.quantity} ${item.menuItemName}`).join(', ');
+                text += itemsText;
+
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.rate = 0.95;
+                utterance.pitch = 1.0;
+                window.speechSynthesis.speak(utterance);
+            } catch (err) {
+                console.error("Text-to-speech failed", err);
+            }
+        }
+    </script>
+
+    <script src="/js/api.js"></script>
+    <script src="/js/utils.js"></script>
+    <script>
+        let kitchenOrders = [];
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            const user = await checkAuth();
+            if (!user) {
+                window.location.href = '/login.html';
+                return;
+            }
+
+            // Protect kitchen access
+            const role = user.role;
+            if (role !== 'ROLE_ADMIN' && role !== 'ROLE_MANAGER' && role !== 'ROLE_KITCHEN_STAFF') {
+                window.location.href = '/login.html';
+                return;
+            }
+
+            loadKitchenOrders();
+            setupSSE();
+        });
+
+        async function loadKitchenOrders() {
+            const res = await API.get('/api/kitchen/orders');
+            if (res && res.success) {
+                kitchenOrders = res.data;
+                previousOrdersCount = kitchenOrders.length;
+                renderKitchenBoard();
+            }
+        }
+
+        let eventSource = null;
+
+        function setupSSE() {
+            if (eventSource) {
+                eventSource.close();
+            }
+            eventSource = new EventSource('/api/events/subscribe');
+            eventSource.onmessage = (event) => {
+                try {
+                    const payload = JSON.parse(event.data);
+                    console.log("SSE Event Received:", payload);
+                    if (payload.type === 'ORDER_CREATED') {
+                        handleNewOrderArrival(parseInt(payload.data));
+                    } else if (payload.type === 'ORDER_UPDATED') {
+                        loadKitchenOrders();
+                    }
+                } catch (e) {
+                    console.error("Failed to parse SSE event data", e);
+                }
+            };
+            eventSource.onerror = (err) => {
+                console.warn("SSE connection lost. EventSource handles reconnect automatically.", err);
+            };
+        }
+
+        function handleVisibilityChange() {
+            if (document.hidden) {
+                if (eventSource) {
+                    console.log("Tab hidden, closing SSE connection.");
+                    eventSource.close();
+                    eventSource = null;
+                }
+            } else {
+                console.log("Tab visible, reconnecting SSE and reloading data.");
+                loadKitchenOrders();
+                setupSSE();
+            }
+        }
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+
+        async function handleNewOrderArrival(orderId) {
+            await loadKitchenOrders();
+            const newOrder = kitchenOrders.find(o => o.id === orderId);
+            if (newOrder) {
+                playAlert();
+                setTimeout(() => speakOrder(newOrder), 700);
+            }
+        }
+
+        function renderKitchenBoard() {
+            const queueCol = document.getElementById('queueCol');
+            const cookingCol = document.getElementById('cookingCol');
+            const readyCol = document.getElementById('readyCol');
+
+            const station = document.getElementById('stationFilter').value;
+
+            // Filter order items in each card according to selected station
+            let filteredOrders = kitchenOrders.map(order => {
+                let items = order.items;
+                if (station !== 'ALL') {
+                    items = items.filter(item => item.station === station);
+                }
+                return { ...order, items };
+            }).filter(order => order.items.length > 0);
+
+            const queueList = filteredOrders.filter(o => o.status === 'CONFIRMED');
+            const cookingList = filteredOrders.filter(o => o.status === 'PREPARING');
+            const readyList = filteredOrders.filter(o => o.status === 'READY');
+
+            document.getElementById('queueCount').textContent = `${queueList.length} orders`;
+            document.getElementById('cookingCount').textContent = `${cookingList.length} orders`;
+            document.getElementById('readyCount').textContent = `${readyList.length} orders`;
+
+            // Queue Column HTML
+            queueCol.innerHTML = renderColumnCards(queueList, 'QUEUE');
+            
+            // Cooking Column HTML
+            cookingCol.innerHTML = renderColumnCards(cookingList, 'COOKING');
+
+            // Ready Column HTML
+            readyCol.innerHTML = renderColumnCards(readyList, 'READY');
+        }
+
+        function renderColumnCards(orders, type) {
+            if (orders.length === 0) {
+                return '<div style="text-align:center;color:var(--text-muted);font-size:0.8rem;padding:20px 0;">Empty</div>';
+            }
+
+            return orders.map(order => {
+                const label = order.tableNumber ? `Table #${order.tableNumber}` : `${order.orderType}`;
+                
+                return `
+                    <div class="kitchen-order-card">
+                        <div class="order-meta-row">
+                            <strong>Order #${order.id}</strong>
+                            <span>${label}</span>
+                        </div>
+                        <div style="font-size:0.75rem; color:var(--text-muted)">
+                            Recv: ${timeAgo(order.createdAt)}
+                        </div>
+                        <ul class="order-item-list">
+                            ${order.items.map(item => {
+                                const isDone = item.prepared;
+                                const doneClass = isDone ? 'done' : '';
+                                const checkbox = (type === 'COOKING') 
+                                    ? `<button class="btn ${isDone ? 'btn-ghost' : 'btn-primary'} btn-sm" style="padding: 2px 6px; font-size:0.7rem;" onclick="markItemPrepared(${item.id})" ${isDone ? 'disabled' : ''}>${isDone ? '<i class="fas fa-check"></i>' : 'Done'}</button>` 
+                                    : '';
+                                return `
+                                    <li class="order-item-element ${doneClass}">
+                                        <span><strong>${item.quantity}x</strong> ${item.menuItemName} ${item.specialNote ? `<small style="display:block; color:var(--primary); font-size:0.8rem;">(${item.specialNote})</small>` : ''}</span>
+                                        ${checkbox}
+                                    </li>
+                                `;
+                            }).join('')}
+                        </ul>
+                        ${order.specialInstructions ? `<div style="font-size:0.8rem; background:rgba(232,126,4,0.1); border:1px solid rgba(232,126,4,0.2); padding:6px; border-radius:6px; color:var(--primary);"><i class="fas fa-info-circle"></i> ${order.specialInstructions}</div>` : ''}
+                        
+                        <div class="card-actions">
+                            ${renderColumnAction(order.id, type)}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderColumnAction(id, type) {
+            if (type === 'QUEUE') {
+                return `<button class="btn btn-primary btn-sm" style="width:100%" onclick="updateOrderStatus(${id}, 'PREPARING')"><i class="fas fa-fire-burner"></i> Start Cooking</button>`;
+            } else if (type === 'READY') {
+                return `<button class="btn btn-outline btn-sm" style="width:100%" onclick="updateOrderStatus(${id}, 'SERVED')"><i class="fas fa-utensils"></i> Mark Served</button>`;
+            }
+            return `<span style="font-size:0.75rem; color:var(--text-muted); text-align:center; display:block;"><i class="fas fa-clock"></i> Preparing items checklist...</span>`;
+        }
+
+        async function updateOrderStatus(id, newStatus) {
+            const res = await API.put(`/api/kitchen/orders/${id}/status`, { status: newStatus });
+            if (res && res.success) {
+                showToast(`Order status updated to ${newStatus}`, 'success');
+                loadKitchenOrders();
+            } else {
+                showToast(res?.message || 'Failed to update status', 'error');
+            }
+        }
+
+        async function markItemPrepared(itemId) {
+            const res = await API.put(`/api/kitchen/items/${itemId}/prepared`);
+            if (res && res.success) {
+                showToast('Item prepared', 'success');
+                loadKitchenOrders();
+            } else {
+                showToast(res?.message || 'Failed to update item status', 'error');
+            }
+        }
+    </script>
+</body>
+</html>

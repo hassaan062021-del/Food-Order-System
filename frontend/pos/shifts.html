@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shift Drawer — Flavour Haven</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/pos.css">
+    <style>
+        .shift-grid {
+            display: grid;
+            grid-template-columns: 1.1fr 0.9fr;
+            gap: 24px;
+            margin-top: 20px;
+        }
+        @media (max-width: 900px) {
+            .shift-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .shift-status-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 30px;
+            text-align: center;
+        }
+        .reconcile-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 24px;
+        }
+        .metric-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px dashed var(--border-color);
+            font-size: 0.95rem;
+        }
+        .metric-row.total {
+            border-bottom: none;
+            font-weight: 700;
+            font-size: 1.25rem;
+            color: var(--primary);
+            margin-top: 8px;
+        }
+        .shift-active-badge {
+            background: rgba(46, 204, 113, 0.15);
+            border: 1px solid var(--success);
+            color: var(--success);
+            font-weight: 700;
+            padding: 4px 12px;
+            border-radius: 20px;
+            display: inline-block;
+            margin-bottom: 16px;
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 0.5px;
+        }
+        .shift-closed-badge {
+            background: rgba(231, 76, 60, 0.15);
+            border: 1px solid var(--danger);
+            color: var(--danger);
+            font-weight: 700;
+            padding: 4px 12px;
+            border-radius: 20px;
+            display: inline-block;
+            margin-bottom: 16px;
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 0.5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="pos-layout">
+        <!-- Sidebar -->
+        <div class="pos-sidebar">
+            <div class="sidebar-brand">
+                <h2><i class="fas fa-fire"></i> Flavour Haven</h2>
+                <small>Staff POS Panel</small>
+            </div>
+            <ul class="sidebar-nav">
+                <li><a href="/pos/index.html"><i class="fas fa-chart-line"></i> Dashboard</a></li>
+                <li><a href="/pos/tables.html"><i class="fas fa-chair"></i> Tables</a></li>
+                <li><a href="/pos/orders.html"><i class="fas fa-list-check"></i> Orders</a></li>
+                <li><a href="/pos/menu-manage.html"><i class="fas fa-utensils"></i> Menu Items</a></li>
+                <li><a href="/pos/inventory.html"><i class="fas fa-boxes-stacked"></i> Inventory</a></li>
+                <li><a href="/pos/shifts.html" class="active"><i class="fas fa-cash-register"></i> Shift Drawer</a></li>
+                <li><a href="/pos/billing.html"><i class="fas fa-calculator"></i> Billing</a></li>
+                <li><a href="/pos/reports.html"><i class="fas fa-chart-pie"></i> Reports</a></li>
+                <li><a href="/pos/users.html" id="staffLink"><i class="fas fa-user-gear"></i> Staff</a></li>
+            </ul>
+            <div class="sidebar-footer">
+                <div class="sidebar-user">
+                    <div class="avatar" id="userAvatar">S</div>
+                    <div class="user-info">
+                        <div class="user-name" id="userName">Staff Member</div>
+                        <div class="user-role" id="userRole">Cashier</div>
+                    </div>
+                </div>
+                <a href="/api/auth/logout" class="btn btn-ghost btn-sm mt-1" style="width: 100%; display: flex; align-items:center; justify-content:center; gap: 8px;"><i class="fas fa-sign-out-alt"></i> Logout</a>
+            </div>
+        </div>
+
+        <!-- Main Panel -->
+        <div class="pos-main">
+            <div class="pos-header">
+                <div class="pos-title">
+                    <h1>Shift Drawer Management</h1>
+                    <small>Manage daily cash drawer opening balances, check expected drawer totals, and reconcile cash</small>
+                </div>
+            </div>
+
+            <!-- View 1: No active shift -->
+            <div id="noShiftView" style="display:none; max-width:500px; margin: 40px auto;">
+                <div class="shift-status-card">
+                    <i class="fas fa-cash-register" style="font-size:3.5rem; color:var(--primary); margin-bottom:20px;"></i>
+                    <h2 style="margin-bottom:12px;">Drawer Shift Closed</h2>
+                    <p style="color:var(--text-muted); margin-bottom:24px;">To begin generating billing invoices, processing payments, and creating orders, you must open your cash shift drawer.</p>
+                    
+                    <div class="form-group" style="text-align:left;">
+                        <label class="form-label" for="openingBalance">Opening Drawer Balance (Rs.)</label>
+                        <input type="number" id="openingBalance" class="form-control" placeholder="e.g. 5000" min="0" step="1" required style="font-size:1.1rem; text-align:center; font-weight:700;">
+                    </div>
+                    <button class="btn btn-primary" onclick="openShift()" id="openShiftBtn" style="width:100%; padding:12px; font-weight:700;"><i class="fas fa-key"></i> Open Cashier Shift</button>
+                </div>
+            </div>
+
+            <!-- View 2: Active shift overview -->
+            <div id="activeShiftView" style="display:none;" class="shift-grid">
+                <div class="shift-status-card" style="text-align:left;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                        <h3 style="margin:0;"><i class="fas fa-clock"></i> Active Drawer Session</h3>
+                        <span class="shift-active-badge">Active</span>
+                    </div>
+
+                    <div class="metric-row">
+                        <span>Cashier Name</span>
+                        <span id="shiftCashier" style="font-weight:600;">Sarah Cashier</span>
+                    </div>
+                    <div class="metric-row">
+                        <span>Assigned Branch</span>
+                        <span id="shiftBranch" style="font-weight:600;">Main Branch</span>
+                    </div>
+                    <div class="metric-row">
+                        <span>Shift Started At</span>
+                        <span id="shiftStart" style="font-weight:600;">12-Jun 11:30 AM</span>
+                    </div>
+                    <div class="metric-row">
+                        <span>Opening Balance</span>
+                        <span id="shiftOpening" style="font-weight:600; color:var(--text-secondary)">Rs. 5,000.00</span>
+                    </div>
+                    <div class="metric-row total">
+                        <span>Expected Cash in Drawer</span>
+                        <span id="shiftExpected">Rs. 8,250.00</span>
+                    </div>
+                </div>
+
+                <div class="reconcile-card">
+                    <h3>Reconciliation & Closure</h3>
+                    <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:20px;">Count the physical cash inside your register drawer at the end of your shift and input the amount below to close shift.</p>
+                    
+                    <div class="form-group">
+                        <label class="form-label" for="actualCash">Actual Physical Cash Counted (Rs.)</label>
+                        <input type="number" id="actualCash" class="form-control" placeholder="Enter physical cash count" min="0" step="1" required style="font-size:1.1rem; text-align:center; font-weight:700;">
+                    </div>
+
+                    <button class="btn btn-primary" onclick="closeShift()" id="closeShiftBtn" style="width:100%; padding:12px; font-weight:700; margin-top:16px;"><i class="fas fa-lock"></i> Submit & Close Shift</button>
+                </div>
+            </div>
+
+            <!-- View 3: Shift Summary Receipt (post-reconciliation) -->
+            <div id="summaryView" style="display:none; max-width:500px; margin: 40px auto;">
+                <div class="shift-status-card" style="text-align:left;">
+                    <div style="text-align:center; margin-bottom:20px;">
+                        <i class="fas fa-check-circle" style="font-size:3rem; color:var(--success); margin-bottom:12px;"></i>
+                        <h2 style="margin:0 0 4px 0;">Shift Closed</h2>
+                        <span class="shift-closed-badge">Closed & Reconciled</span>
+                    </div>
+
+                    <div class="metric-row">
+                        <span>Opening Balance</span>
+                        <span id="sumOpening" style="font-weight:600;">Rs. 0.00</span>
+                    </div>
+                    <div class="metric-row">
+                        <span>Expected Cash in Drawer</span>
+                        <span id="sumExpected" style="font-weight:600;">Rs. 0.00</span>
+                    </div>
+                    <div class="metric-row">
+                        <span>Actual Physical Cash Counted</span>
+                        <span id="sumActual" style="font-weight:600; color:var(--primary)">Rs. 0.00</span>
+                    </div>
+                    <div class="metric-row" style="border-bottom:none;">
+                        <span>Discrepancy (Short/Overage)</span>
+                        <span id="sumDiscrepancy" style="font-weight:700;">Rs. 0.00</span>
+                    </div>
+
+                    <button class="btn btn-outline" onclick="resetShiftView()" style="width:100%; margin-top:24px; padding:10px;"><i class="fas fa-arrow-left"></i> Back to Drawer Screen</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/api.js"></script>
+    <script src="/js/utils.js"></script>
+    <script>
+        let currentShift = null;
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            const user = await checkAuth();
+            if (!user) {
+                window.location.href = '/login.html';
+                return;
+            }
+
+            if (user.role !== 'ROLE_ADMIN') {
+                const staffLink = document.getElementById('staffLink');
+                if (staffLink) staffLink.parentElement.style.display = 'none';
+            }
+
+            document.getElementById('userName').textContent = user.fullName;
+            document.getElementById('userRole').textContent = user.role.replace('ROLE_', '');
+            document.getElementById('userAvatar').textContent = user.fullName.charAt(0).toUpperCase();
+
+            checkActiveShift();
+        });
+
+        async function checkActiveShift() {
+            const res = await API.get('/api/shifts/active');
+            
+            const noShiftView = document.getElementById('noShiftView');
+            const activeShiftView = document.getElementById('activeShiftView');
+            const summaryView = document.getElementById('summaryView');
+
+            if (res && res.success && res.data) {
+                currentShift = res.data;
+                
+                document.getElementById('shiftCashier').textContent = currentShift.username;
+                document.getElementById('shiftBranch').textContent = currentShift.branchName;
+                document.getElementById('shiftStart').textContent = formatDateTime(currentShift.startTime);
+                document.getElementById('shiftOpening').textContent = formatPrice(currentShift.openingBalance);
+                document.getElementById('shiftExpected').textContent = formatPrice(currentShift.expectedCash);
+
+                noShiftView.style.display = 'none';
+                summaryView.style.display = 'none';
+                activeShiftView.style.display = 'grid';
+            } else {
+                currentShift = null;
+                activeShiftView.style.display = 'none';
+                summaryView.style.display = 'none';
+                noShiftView.style.display = 'block';
+            }
+        }
+
+        async function openShift() {
+            const balanceStr = document.getElementById('openingBalance').value;
+            const btn = document.getElementById('openShiftBtn');
+
+            if (!balanceStr || parseFloat(balanceStr) < 0) {
+                showToast('Please enter a valid starting balance.', 'error');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Opening Shift...';
+
+            const res = await API.post('/api/shifts/open', {
+                openingBalance: parseFloat(balanceStr)
+            });
+
+            if (res && res.success) {
+                showToast('Shift drawer opened successfully!', 'success');
+                checkActiveShift();
+            } else {
+                showToast(res?.message || 'Failed to open shift.', 'error');
+            }
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-key"></i> Open Cashier Shift';
+        }
+
+        async function closeShift() {
+            const actualStr = document.getElementById('actualCash').value;
+            const btn = document.getElementById('closeShiftBtn');
+
+            if (!actualStr || parseFloat(actualStr) < 0) {
+                showToast('Please enter the actual counted cash.', 'error');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Reconciling...';
+
+            const res = await API.post('/api/shifts/close', {
+                actualCash: parseFloat(actualStr)
+            });
+
+            if (res && res.success) {
+                showToast('Shift drawer closed and reconciled!', 'success');
+                const data = res.data;
+                
+                document.getElementById('sumOpening').textContent = formatPrice(data.openingBalance);
+                document.getElementById('sumExpected').textContent = formatPrice(data.expectedCash);
+                document.getElementById('sumActual').textContent = formatPrice(data.actualCash);
+                
+                const discrepancy = parseFloat(data.discrepancy);
+                const el = document.getElementById('sumDiscrepancy');
+                el.textContent = formatPrice(discrepancy);
+                
+                if (discrepancy < 0) {
+                    el.style.color = 'var(--danger)';
+                    el.textContent += ' (Shortage)';
+                } else if (discrepancy > 0) {
+                    el.style.color = 'var(--success)';
+                    el.textContent += ' (Overage)';
+                } else {
+                    el.style.color = 'var(--success)';
+                    el.textContent += ' (Perfect Match)';
+                }
+
+                document.getElementById('activeShiftView').style.display = 'none';
+                document.getElementById('summaryView').style.display = 'block';
+            } else {
+                showToast(res?.message || 'Failed to close shift.', 'error');
+            }
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-lock"></i> Submit & Close Shift';
+        }
+
+        function resetShiftView() {
+            document.getElementById('actualCash').value = '';
+            document.getElementById('openingBalance').value = '';
+            checkActiveShift();
+        }
+    </script>
+</body>
+</html>

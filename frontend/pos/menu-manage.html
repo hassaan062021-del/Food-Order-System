@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Menu Management — Flavour Haven</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/pos.css">
+    <style>
+        /* Table Controls & Modals */
+        .table-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+        .item-row img {
+            width: 45px;
+            height: 45px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+        /* Switch Toggle */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 22px;
+        }
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: rgba(255, 255, 255, 0.1);
+            transition: .3s;
+            border-radius: 22px;
+            border: 1px solid var(--border-color);
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 14px;
+            width: 14px;
+            left: 3px;
+            bottom: 3px;
+            background-color: var(--text-muted);
+            transition: .3s;
+            border-radius: 50%;
+        }
+        input:checked + .slider {
+            background-color: rgba(46, 204, 113, 0.2);
+            border-color: var(--success);
+        }
+        input:checked + .slider:before {
+            transform: translateX(22px);
+            background-color: var(--success);
+        }
+
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.6);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            backdrop-filter: blur(5px);
+        }
+        .modal-content {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            width: 100%;
+            max-width: 500px;
+            padding: 30px;
+            box-shadow: var(--shadow-lg);
+            position: relative;
+        }
+        .close-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-size: 1.2rem;
+            cursor: pointer;
+        }
+        .close-btn:hover { color: var(--text); }
+        .modal-title {
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin-bottom: 20px;
+            color: var(--text);
+        }
+        .form-group {
+            margin-bottom: 16px;
+        }
+        .form-label {
+            display: block;
+            margin-bottom: 6px;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+        }
+        .form-control {
+            width: 100%;
+            padding: 10px 14px;
+            border-radius: 8px;
+            background: rgba(10, 10, 25, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: var(--text);
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+        .form-control:focus {
+            outline: none;
+            border-color: var(--primary);
+            background: rgba(10, 10, 25, 0.8);
+        }
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            margin-top: 24px;
+        }
+    </style>
+</head>
+<body>
+    <div class="pos-layout">
+        <!-- Sidebar -->
+        <div class="pos-sidebar">
+            <div class="sidebar-brand">
+                <h2><i class="fas fa-fire"></i> Flavour Haven</h2>
+                <small>Staff POS Panel</small>
+            </div>
+            <ul class="sidebar-nav">
+                <li><a href="/pos/index.html"><i class="fas fa-chart-line"></i> Dashboard</a></li>
+                <li><a href="/pos/tables.html"><i class="fas fa-chair"></i> Tables</a></li>
+                <li><a href="/pos/orders.html"><i class="fas fa-list-check"></i> Orders</a></li>
+                <li><a href="/pos/menu-manage.html" class="active"><i class="fas fa-utensils"></i> Menu Items</a></li>
+                <li><a href="/pos/inventory.html"><i class="fas fa-boxes-stacked"></i> Inventory</a></li>
+                <li><a href="/pos/shifts.html"><i class="fas fa-cash-register"></i> Shift Drawer</a></li>
+                <li><a href="/pos/billing.html"><i class="fas fa-calculator"></i> Billing</a></li>
+                <li><a href="/pos/reports.html"><i class="fas fa-chart-pie"></i> Reports</a></li>
+                <li><a href="/pos/users.html" id="staffLink"><i class="fas fa-user-gear"></i> Staff</a></li>
+            </ul>
+            <div class="sidebar-footer">
+                <div class="sidebar-user">
+                    <div class="avatar" id="userAvatar">S</div>
+                    <div class="user-info">
+                        <div class="user-name" id="userName">Staff Member</div>
+                        <div class="user-role" id="userRole">Manager</div>
+                    </div>
+                </div>
+                <a href="/api/auth/logout" class="btn btn-ghost btn-sm mt-1" style="width: 100%; display: flex; align-items:center; justify-content:center; gap: 8px;"><i class="fas fa-sign-out-alt"></i> Logout</a>
+            </div>
+        </div>
+
+        <!-- Main Panel -->
+        <div class="pos-main">
+            <div class="pos-header">
+                <div class="pos-title">
+                    <h1>Menu Management</h1>
+                    <small>Configure dishes, updates prices, and toggle available stock status</small>
+                </div>
+                <div>
+                    <button class="btn btn-primary" onclick="openAddModal()"><i class="fas fa-plus"></i> Add New Item</button>
+                </div>
+            </div>
+
+            <!-- Filters & Category tabs -->
+            <div class="table-controls">
+                <div style="display:flex; gap:12px; align-items:center;">
+                    <select class="form-control" id="categoryFilter" onchange="filterItems()" style="max-width:200px">
+                        <option value="ALL">All Categories</option>
+                        <!-- Loaded dynamically -->
+                    </select>
+                    <input type="text" class="form-control" id="searchBar" placeholder="Search item..." oninput="filterItems()" style="max-width:220px">
+                </div>
+                <div>
+                    <button class="btn btn-outline btn-sm" onclick="loadItems()"><i class="fas fa-sync"></i> Refresh List</button>
+                </div>
+            </div>
+
+            <!-- Menu Table List -->
+            <div class="data-table-card">
+                <div class="table-container">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Image</th>
+                                <th>Name</th>
+                                <th>Category</th>
+                                <th>Price</th>
+                                <th>Description</th>
+                                <th>Available</th>
+                                <th style="text-align:right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="menuTableBody">
+                            <tr>
+                                <td colspan="7" style="text-align:center;color:var(--text-muted)">Loading menu items...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit/Add Item Modal -->
+    <div class="modal" id="itemModal">
+        <div class="modal-content">
+            <button class="close-btn" onclick="closeModal()"><i class="fas fa-times"></i></button>
+            <div class="modal-title" id="modalTitle">Add Menu Item</div>
+            
+            <form id="itemForm">
+                <input type="hidden" id="itemId">
+                
+                <div class="form-group">
+                    <label class="form-label" for="itemName">Item Name</label>
+                    <input type="text" id="itemName" class="form-control" required placeholder="e.g. Grilled Salmon">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="itemCategory">Category</label>
+                    <select id="itemCategory" class="form-control" required>
+                        <!-- Loaded dynamically -->
+                    </select>
+                </div>
+
+                <div class="form-group" id="newCategoryGroup" style="display: none;">
+                    <label class="form-label" for="newCategoryName">New Category Name</label>
+                    <input type="text" id="newCategoryName" class="form-control" placeholder="e.g. Seafood">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="itemPrice">Price (Rs.)</label>
+                    <input type="number" step="1" id="itemPrice" class="form-control" required placeholder="550">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="itemImg">Image URL</label>
+                    <input type="text" id="itemImg" class="form-control" placeholder="https://placehold.co/400x300/...">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="itemDesc">Description</label>
+                    <textarea id="itemDesc" class="form-control" rows="3" placeholder="Enter brief item details..."></textarea>
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="saveBtn">Save Item</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/js/api.js"></script>
+    <script src="/js/utils.js"></script>
+    <script>
+        let allItems = [];
+        let categories = [];
+        let editingItemId = null;
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            const user = await checkAuth();
+            if (!user) {
+                window.location.href = '/login.html';
+                return;
+            }
+
+            if (user.role !== 'ROLE_ADMIN') {
+                const staffLink = document.getElementById('staffLink');
+                if (staffLink) staffLink.parentElement.style.display = 'none';
+            }
+
+            document.getElementById('userName').textContent = user.fullName;
+            document.getElementById('userRole').textContent = user.role.replace('ROLE_', '');
+            document.getElementById('userAvatar').textContent = user.fullName.charAt(0).toUpperCase();
+
+            await loadCategories();
+            loadItems();
+
+            document.getElementById('itemForm').addEventListener('submit', handleSaveItem);
+            
+            // Watch for Create New Category selection
+            document.getElementById('itemCategory').addEventListener('change', (e) => {
+                const group = document.getElementById('newCategoryGroup');
+                const nameInput = document.getElementById('newCategoryName');
+                if (e.target.value === 'NEW_CATEGORY') {
+                    group.style.display = 'block';
+                    nameInput.required = true;
+                    nameInput.focus();
+                } else {
+                    group.style.display = 'none';
+                    nameInput.required = false;
+                }
+            });
+        });
+
+        async function loadCategories() {
+            const res = await API.get('/api/menu/categories');
+            if (res && res.success) {
+                categories = res.data;
+                
+                // Populate category filter
+                const filter = document.getElementById('categoryFilter');
+                filter.innerHTML = '<option value="ALL">All Categories</option>';
+                categories.forEach(cat => {
+                    filter.innerHTML += `<option value="${cat.id}">${cat.name}</option>`;
+                });
+
+                // Populate form select
+                const select = document.getElementById('itemCategory');
+                select.innerHTML = categories.map(cat => `<option value="${cat.id}">${cat.name}</option>`).join('') +
+                                   `<option value="NEW_CATEGORY" style="color:var(--primary); font-weight:bold;">+ Create New Category...</option>`;
+            }
+        }
+
+        async function loadItems() {
+            const res = await API.get('/api/menu?availableOnly=false');
+            if (res && res.success) {
+                allItems = res.data;
+                filterItems();
+            }
+        }
+
+        function filterItems() {
+            const catId = document.getElementById('categoryFilter').value;
+            const search = document.getElementById('searchBar').value.toLowerCase().trim();
+
+            let filtered = allItems;
+            if (catId !== 'ALL') {
+                filtered = filtered.filter(i => i.categoryId == catId);
+            }
+            if (search.length > 0) {
+                filtered = filtered.filter(i => i.name.toLowerCase().includes(search));
+            }
+
+            renderItems(filtered);
+        }
+
+        function renderItems(items) {
+            const body = document.getElementById('menuTableBody');
+            if (items.length === 0) {
+                body.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-muted)">No items found.</td></tr>';
+                return;
+            }
+
+            body.innerHTML = items.map(item => `
+                <tr class="item-row">
+                    <td><img src="${item.imageUrl || 'https://placehold.co/80x80/1a1a2e/e87e04?text=Food'}" alt="${item.name}" onerror="this.onerror=null; this.src=getSvgPlaceholder('${item.categoryName}')"></td>
+                    <td><strong>${item.name}</strong></td>
+                    <td>${item.categoryName}</td>
+                    <td class="price">${formatPrice(item.price)}</td>
+                    <td>${item.description || ''}</td>
+                    <td>
+                        <label class="switch">
+                            <input type="checkbox" ${item.available ? 'checked' : ''} onchange="toggleAvailability(${item.id})">
+                            <span class="slider"></span>
+                        </label>
+                    </td>
+                    <td style="text-align:right">
+                        <button class="btn btn-ghost btn-sm" onclick="openEditModal(${item.id})"><i class="fas fa-edit"></i> Edit</button>
+                        <button class="btn btn-ghost btn-sm" style="color:var(--danger)" onclick="deleteItem(${item.id})"><i class="fas fa-trash"></i> Delete</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function toggleAvailability(id) {
+            const res = await API.put(`/api/menu/${id}/toggle`);
+            if (res && res.success) {
+                showToast('Availability status updated.', 'success');
+                // Refresh list internally to keep data accurate
+                const item = allItems.find(i => i.id === id);
+                if (item) item.available = !item.available;
+            } else {
+                showToast(res?.message || 'Failed to toggle availability', 'error');
+            }
+        }
+
+        function openAddModal() {
+            editingItemId = null;
+            document.getElementById('modalTitle').textContent = 'Add Menu Item';
+            document.getElementById('itemForm').reset();
+            document.getElementById('itemId').value = '';
+            document.getElementById('newCategoryGroup').style.display = 'none';
+            document.getElementById('newCategoryName').required = false;
+            document.getElementById('itemModal').style.display = 'flex';
+        }
+
+        async function openEditModal(id) {
+            editingItemId = id;
+            document.getElementById('modalTitle').textContent = 'Edit Menu Item';
+            
+            const item = allItems.find(i => i.id === id);
+            if (!item) return;
+
+            document.getElementById('itemId').value = item.id;
+            document.getElementById('itemName').value = item.name;
+            document.getElementById('itemCategory').value = item.categoryId;
+            document.getElementById('itemPrice').value = item.price;
+            document.getElementById('itemImg').value = item.imageUrl || '';
+            document.getElementById('itemDesc').value = item.description || '';
+
+            document.getElementById('newCategoryGroup').style.display = 'none';
+            document.getElementById('newCategoryName').required = false;
+
+            document.getElementById('itemModal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('itemModal').style.display = 'none';
+        }
+
+        async function handleSaveItem(e) {
+            e.preventDefault();
+            const btn = document.getElementById('saveBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+
+            let categoryId = document.getElementById('itemCategory').value;
+            const newCategoryName = document.getElementById('newCategoryName').value.trim();
+
+            if (categoryId === 'NEW_CATEGORY') {
+                if (!newCategoryName) {
+                    showToast('Please specify a new category name', 'error');
+                    btn.disabled = false;
+                    btn.innerHTML = 'Save Item';
+                    return;
+                }
+                
+                // Call API to create new category
+                const catRes = await API.post('/api/menu/categories', { name: newCategoryName });
+                if (catRes && catRes.success && catRes.data) {
+                    categoryId = catRes.data.id;
+                    showToast(`Category "${newCategoryName}" created!`, 'success');
+                    await loadCategories();
+                } else {
+                    showToast(catRes?.message || 'Failed to create new category', 'error');
+                    btn.disabled = false;
+                    btn.innerHTML = 'Save Item';
+                    return;
+                }
+            }
+
+            const payload = {
+                name: document.getElementById('itemName').value.trim(),
+                categoryId: categoryId,
+                price: parseFloat(document.getElementById('itemPrice').value),
+                imageUrl: document.getElementById('itemImg').value.trim() || null,
+                description: document.getElementById('itemDesc').value.trim() || null,
+                available: true // Defaults to available
+            };
+
+            let res;
+            if (editingItemId) {
+                res = await API.put(`/api/menu/${editingItemId}`, payload);
+            } else {
+                res = await API.post('/api/menu', payload);
+            }
+
+            if (res && res.success) {
+                showToast(editingItemId ? 'Item updated!' : 'Item created!', 'success');
+                closeModal();
+                loadItems();
+            } else {
+                showToast(res?.message || 'Failed to save item', 'error');
+            }
+            btn.disabled = false;
+            btn.innerHTML = 'Save Item';
+        }
+
+        async function deleteItem(id) {
+            if (confirm('Are you sure you want to delete this menu item? This cannot be undone.')) {
+                const res = await API.delete(`/api/menu/${id}`);
+                if (res && res.success) {
+                    showToast('Item deleted successfully.', 'success');
+                    loadItems();
+                } else {
+                    showToast(res?.message || 'Failed to delete item.', 'error');
+                }
+            }
+        }
+    </script>
+</body>
+</html>

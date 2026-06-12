@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>POS Dashboard — Flavour Haven</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/pos.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .recent-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 24px;
+            margin-top: 24px;
+        }
+        @media (max-width: 992px) {
+            .recent-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .data-table-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 24px;
+            overflow: hidden;
+        }
+        .data-table-card h3 {
+            margin-bottom: 16px;
+            color: var(--text);
+            font-size: 1.1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .badge-pos {
+            font-size: 0.75rem;
+            padding: 4px 8px;
+            border-radius: 6px;
+            text-transform: uppercase;
+            font-weight: 600;
+        }
+        .chart-tabs {
+            display: flex;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 4px;
+            border-radius: 8px;
+            gap: 4px;
+        }
+        .chart-tab {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 6px 12px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all var(--transition-fast);
+        }
+        .chart-tab:hover {
+            color: var(--text);
+            background: rgba(255, 255, 255, 0.05);
+        }
+        .chart-tab.active {
+            background: var(--primary);
+            color: white;
+            box-shadow: 0 2px 8px rgba(232, 126, 4, 0.3);
+        }
+        @media (max-width: 576px) {
+            .chart-content-wrapper {
+                grid-template-columns: 1fr !important;
+            }
+        }
+        #chartLegendList::-webkit-scrollbar {
+            width: 4px;
+        }
+        #chartLegendList::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        #chartLegendList::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+        }
+        #chartLegendList::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+        .chart-content-wrapper-scroll::-webkit-scrollbar {
+            height: 6px;
+        }
+        .chart-content-wrapper-scroll::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 3px;
+        }
+        .chart-content-wrapper-scroll::-webkit-scrollbar-thumb {
+            background: var(--primary);
+            border-radius: 3px;
+        }
+        .chart-content-wrapper-scroll::-webkit-scrollbar-thumb:hover {
+            background: var(--primary-light);
+        }
+    </style>
+</head>
+<body>
+    <div class="pos-layout">
+        <!-- Sidebar -->
+        <div class="pos-sidebar">
+            <div class="sidebar-brand">
+                <h2><i class="fas fa-fire"></i> Flavour Haven</h2>
+                <small>Staff POS Panel</small>
+            </div>
+            <ul class="sidebar-nav">
+                <li><a href="/pos/index.html" class="active"><i class="fas fa-chart-line"></i> Dashboard</a></li>
+                <li><a href="/pos/tables.html"><i class="fas fa-chair"></i> Tables</a></li>
+                <li><a href="/pos/orders.html"><i class="fas fa-list-check"></i> Orders</a></li>
+                <li><a href="/pos/menu-manage.html"><i class="fas fa-utensils"></i> Menu Items</a></li>
+                <li><a href="/pos/inventory.html"><i class="fas fa-boxes-stacked"></i> Inventory</a></li>
+                <li><a href="/pos/shifts.html"><i class="fas fa-cash-register"></i> Shift Drawer</a></li>
+                <li><a href="/pos/billing.html"><i class="fas fa-calculator"></i> Billing</a></li>
+                <li><a href="/pos/reports.html"><i class="fas fa-chart-pie"></i> Reports</a></li>
+                <li><a href="/pos/users.html" id="staffLink"><i class="fas fa-user-gear"></i> Staff</a></li>
+            </ul>
+            <div class="sidebar-footer">
+                <div class="sidebar-user">
+                    <div class="avatar" id="userAvatar">S</div>
+                    <div class="user-info">
+                        <div class="user-name" id="userName">Staff Member</div>
+                        <div class="user-role" id="userRole">Cashier</div>
+                    </div>
+                </div>
+                <a href="/api/auth/logout" class="btn btn-ghost btn-sm mt-1" style="width: 100%; display: flex; align-items:center; justify-content:center; gap: 8px;"><i class="fas fa-sign-out-alt"></i> Logout</a>
+            </div>
+        </div>
+
+        <!-- Main Panel -->
+        <div class="pos-main">
+            <div class="pos-header">
+                <div class="pos-title">
+                    <h1>POS Dashboard</h1>
+                    <small>Today's restaurant overview & live analytics</small>
+                </div>
+                <div>
+                    <button class="btn btn-outline" onclick="loadStats()"><i class="fas fa-sync-alt"></i> Refresh</button>
+                </div>
+            </div>
+
+            <!-- Stats Grid -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-dollar-sign"></i></div>
+                    <div class="stat-value" id="todayRevenue">$0.00</div>
+                    <div class="stat-label">Today's Revenue</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-shopping-bag"></i></div>
+                    <div class="stat-value" id="todayOrders">0</div>
+                    <div class="stat-label">Today's Orders</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-clock"></i></div>
+                    <div class="stat-value" id="activeOrders">0</div>
+                    <div class="stat-label">Active Orders</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-chair"></i></div>
+                    <div class="stat-value" id="tableOccupancy">0 / 0</div>
+                    <div class="stat-label">Occupied Tables</div>
+                </div>
+            </div>
+
+            <!-- Chart + Recent Orders -->
+            <div class="recent-grid">
+                <!-- Recent Orders -->
+                <div class="data-table-card">
+                    <h3>Recent Orders <a href="/pos/orders.html" class="btn btn-ghost btn-sm">View All <i class="fas fa-arrow-right"></i></a></h3>
+                    <div class="table-container">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Table/Type</th>
+                                    <th>Items</th>
+                                    <th>Total</th>
+                                    <th>Status</th>
+                                    <th>Time</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recentOrdersBody">
+                                <tr>
+                                    <td colspan="6" style="text-align:center;color:var(--text-muted)">Loading recent orders...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+ 
+                <!-- Top Items Chart -->
+                <div class="chart-container" style="display: flex; flex-direction: column; gap: 16px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                        <h3 style="margin: 0; color: var(--text-secondary); font-size: 1rem;">Top Selling Items</h3>
+                        <div class="chart-tabs">
+                            <button class="chart-tab active" onclick="switchPeriod('today')">Today</button>
+                            <button class="chart-tab" onclick="switchPeriod('week')">This Week</button>
+                            <button class="chart-tab" onclick="switchPeriod('month')">This Month</button>
+                        </div>
+                    </div>
+                    <div class="chart-content-wrapper-scroll" style="width: 100%; overflow-x: auto; padding-bottom: 8px;">
+                        <div class="chart-content-wrapper" style="display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; align-items: center; min-height: 240px; min-width: 440px;">
+                            <div style="position: relative; height:240px; display:flex; align-items:center; justify-content:center;">
+                                <canvas id="topItemsChart" style="max-height:240px; max-width:240px; z-index: 2;"></canvas>
+                                <div id="chartCenterText" style="position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 1;">
+                                    <span id="centerTotalQty" style="font-size: 1.4rem; font-weight: 700; color: var(--text);">0</span>
+                                    <span style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Sold</span>
+                                </div>
+                                <div id="noChartData" style="display:none; color:var(--text-muted); font-size:0.9rem; z-index: 3;">No sales data available today.</div>
+                            </div>
+                            <div id="chartLegendList" style="display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow-y: auto; padding-right: 4px;">
+                                <!-- Legend items loaded dynamically -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Advanced BI Analytics Section -->
+            <div class="recent-grid" style="margin-top: 24px;">
+                <!-- Peak Hours Bar Chart -->
+                <div class="data-table-card">
+                    <h3><i class="fas fa-chart-bar" style="color:var(--primary)"></i> Peak Hour Sales Volume</h3>
+                    <div style="position: relative; height: 280px; width: 100%;">
+                        <canvas id="peakHoursChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Profit Margin Gauge Card -->
+                <div class="data-table-card" style="display:flex; flex-direction:column; justify-content:space-between;">
+                    <h3><i class="fas fa-sack-dollar" style="color:var(--success)"></i> Financial Margin Analytics</h3>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; align-items:center; flex:1;">
+                        <div style="position:relative; height: 180px; display:flex; align-items:center; justify-content:center;">
+                            <canvas id="marginChart" style="max-height:180px; max-width:180px;"></canvas>
+                            <div style="position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+                                <span id="marginPercentText" style="font-size: 1.5rem; font-weight: 700; color: var(--success);">0%</span>
+                                <span style="font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase;">Margin</span>
+                            </div>
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:10px;">
+                            <div style="background: rgba(255,255,255,0.02); padding: 10px; border-radius: 8px; border: 1px solid var(--border-color);">
+                                <span style="font-size: 0.75rem; color: var(--text-muted); display: block;">Est. Costs (40%)</span>
+                                <strong id="marginCostValue" style="font-size: 1.1rem; color: var(--danger);">Rs. 0.00</strong>
+                            </div>
+                            <div style="background: rgba(255,255,255,0.02); padding: 10px; border-radius: 8px; border: 1px solid var(--border-color);">
+                                <span style="font-size: 0.75rem; color: var(--text-muted); display: block;">Net Profit (60%)</span>
+                                <strong id="marginProfitValue" style="font-size: 1.1rem; color: var(--success);">Rs. 0.00</strong>
+                            </div>
+                        </div>
+                    </div>
+                    <p style="font-size: 0.75rem; color: var(--text-muted); text-align: center; margin: 12px 0 0 0; border-top: 1px dashed var(--border-color); padding-top: 8px;">
+                        Calculated from today's finalized sales. Base cost estimated at 40%.
+                    </p>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script src="/js/api.js"></script>
+    <script src="/js/utils.js"></script>
+    <script>
+        let chartInstance = null;
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            // Check auth and set user details
+            const user = await checkAuth();
+            if (!user) {
+                window.location.href = '/login.html';
+                return;
+            }
+
+            // Roles protection on staff list link
+            if (user.role !== 'ROLE_ADMIN') {
+                const staffLink = document.getElementById('staffLink');
+                if (staffLink) staffLink.parentElement.style.display = 'none';
+            }
+
+            document.getElementById('userName').textContent = user.fullName;
+            document.getElementById('userRole').textContent = user.role.replace('ROLE_', '');
+            document.getElementById('userAvatar').textContent = user.fullName.charAt(0).toUpperCase();
+
+            // Load statistics
+            loadStats();
+
+            // Refresh statistics every 15 seconds
+            setInterval(loadStats, 15000);
+
+            // Connect to SSE for real-time updates
+            setupSSE();
+        });
+
+        window.activePeriod = 'today';
+
+        async function loadStats() {
+            const res = await API.get('/api/dashboard/stats');
+            if (!res || !res.success) {
+                showToast('Failed to load dashboard statistics.', 'error');
+                return;
+            }
+
+            const data = res.data;
+
+            // Render numeric metrics
+            document.getElementById('todayRevenue').textContent = formatPrice(data.todayRevenue || 0);
+            document.getElementById('todayOrders').textContent = data.todayOrders || 0;
+            document.getElementById('activeOrders').textContent = data.activeOrders || 0;
+            
+            const totalTables = (data.availableTables || 0) + (data.occupiedTables || 0);
+            document.getElementById('tableOccupancy').textContent = `${data.occupiedTables || 0} / ${totalTables}`;
+
+            // Render recent orders
+            const recentBody = document.getElementById('recentOrdersBody');
+            if (data.recentOrders && data.recentOrders.length > 0) {
+                recentBody.innerHTML = data.recentOrders.slice(0, 5).map(o => {
+                    const itemsCount = o.items.reduce((sum, i) => sum + i.quantity, 0);
+                    const label = o.tableNumber ? `Table ${o.tableNumber}` : o.orderType;
+                    const statusClass = `badge-${o.status.toLowerCase()}`;
+                    return `
+                        <tr>
+                            <td><strong>#${o.id}</strong></td>
+                            <td>${label}</td>
+                            <td>${itemsCount} items</td>
+                            <td class="price">${formatPrice(o.totalAmount)}</td>
+                            <td><span class="badge ${statusClass}">${o.status}</span></td>
+                            <td>${timeAgo(o.createdAt)}</td>
+                        </tr>
+                    `;
+                }).join('');
+            } else {
+                recentBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">No recent orders.</td></tr>';
+            }
+
+            // Render chart based on active period selection
+            if (window.activePeriod === 'today') {
+                renderChart(data.topSellingItems || []);
+            } else {
+                fetchPeriodData(window.activePeriod);
+            }
+
+            // Render advanced BI charts
+            renderPeakHoursChart(data.hourlySales || []);
+            renderMarginChart(data.profitMarginStats || {});
+        }
+
+        async function fetchPeriodData(period) {
+            const res = await API.get(`/api/dashboard/top-selling?period=${period}`);
+            if (res && res.success) {
+                renderChart(res.data || []);
+            }
+        }
+
+        function switchPeriod(period) {
+            window.activePeriod = period;
+            
+            // Update active state of buttons
+            const buttons = document.querySelectorAll('.chart-tab');
+            buttons.forEach(btn => btn.classList.remove('active'));
+            
+            // Highlight the clicked tab
+            if (event && event.target) {
+                event.target.classList.add('active');
+            }
+
+            const canvas = document.getElementById('topItemsChart');
+            const noData = document.getElementById('noChartData');
+            const legendList = document.getElementById('chartLegendList');
+            const centerText = document.getElementById('chartCenterText');
+            const wrapper = document.querySelector('.chart-content-wrapper');
+
+            // Show loading placeholder
+            canvas.style.display = 'none';
+            legendList.style.display = 'none';
+            if (centerText) centerText.style.display = 'none';
+            if (wrapper) wrapper.style.gridTemplateColumns = '1fr';
+            noData.style.display = 'block';
+            noData.textContent = 'Loading sales data...';
+
+            fetchPeriodData(period).then(() => {
+                noData.textContent = `No sales data available for ${period}.`;
+            });
+        }
+
+        function renderChart(items) {
+            const canvas = document.getElementById('topItemsChart');
+            const noData = document.getElementById('noChartData');
+            const legendList = document.getElementById('chartLegendList');
+            const centerText = document.getElementById('chartCenterText');
+            const wrapper = document.querySelector('.chart-content-wrapper');
+            
+            if (items.length === 0) {
+                canvas.style.display = 'none';
+                legendList.style.display = 'none';
+                if (centerText) centerText.style.display = 'none';
+                if (wrapper) wrapper.style.gridTemplateColumns = '1fr';
+                noData.style.display = 'block';
+                return;
+            }
+
+            canvas.style.display = 'block';
+            legendList.style.display = 'flex';
+            if (centerText) centerText.style.display = 'flex';
+            if (wrapper) wrapper.style.gridTemplateColumns = '1.15fr 0.85fr';
+            noData.style.display = 'none';
+
+            const labels = items.map(i => i.name || i.itemName || 'Unknown');
+            const quantities = items.map(i => i.quantity || 0);
+
+            // Calculate total quantity for the center label
+            const totalQty = quantities.reduce((sum, q) => sum + q, 0);
+            document.getElementById('centerTotalQty').textContent = totalQty;
+
+            const colors = [
+                '#e87e04', // orange
+                '#3498db', // blue
+                '#2ecc71', // green
+                '#9b59b6', // purple
+                '#f1c40f', // yellow
+                '#e74c3c', // red
+                '#1abc9c', // teal
+                '#e67e22', // orange dark
+                '#34495e', // blue dark
+                '#95a5a6'  // grey
+            ];
+
+            // Render custom legend list with stacked layout to prevent name truncation and layout squishing
+            legendList.innerHTML = items.map((item, idx) => {
+                const name = item.name || item.itemName || 'Unknown Item';
+                const qty = item.quantity || 0;
+                const color = colors[idx % colors.length];
+                return `
+                    <div style="display: flex; flex-direction: column; padding: 6px 8px; border-bottom: 1px dashed var(--border-color); gap: 4px; border-radius: 6px;">
+                        <div style="display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--text-primary); font-size: 0.85rem;">
+                            <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: ${color}; flex-shrink: 0;"></span>
+                            <span style="text-overflow: ellipsis; overflow: hidden; white-space: nowrap;" title="${name}">${name}</span>
+                        </div>
+                        <div style="display: flex; align-items: center; font-size: 0.8rem; padding-left: 16px;">
+                            <span style="color: var(--text-secondary); font-weight: 500;">${qty} sold</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            chartInstance = new Chart(canvas, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: quantities,
+                        backgroundColor: colors.slice(0, items.length),
+                        borderWidth: 1,
+                        borderColor: '#1e1e32'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const qty = context.raw || 0;
+                                    return ` ${qty} sold`;
+                                }
+                            }
+                        }
+                    },
+                    cutout: '70%'
+                }
+            });
+        }
+
+        let peakHoursChartInstance = null;
+        function renderPeakHoursChart(hourlyData) {
+            const canvas = document.getElementById('peakHoursChart');
+            const labels = hourlyData.map(h => `${h.hour}:00`);
+            const counts = hourlyData.map(h => h.orderCount);
+            const revenues = hourlyData.map(h => parseFloat(h.revenue));
+
+            if (peakHoursChartInstance) peakHoursChartInstance.destroy();
+
+            peakHoursChartInstance = new Chart(canvas, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Orders',
+                            data: counts,
+                            backgroundColor: '#e87e04',
+                            borderRadius: 4,
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                afterLabel: function(context) {
+                                    const idx = context.dataIndex;
+                                    return `Revenue: ${formatPrice(revenues[idx])}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                         y: {
+                             beginAtZero: true,
+                             ticks: { stepSize: 1, color: '#95a5a6' },
+                             grid: { color: 'rgba(255, 255, 255, 0.05)' }
+                         },
+                         x: {
+                             ticks: { color: '#95a5a6', maxRotation: 45, minRotation: 45 },
+                             grid: { display: false }
+                         }
+                    }
+                }
+            });
+        }
+
+        let marginChartInstance = null;
+        function renderMarginChart(marginStats) {
+            const canvas = document.getElementById('marginChart');
+            const cost = parseFloat(marginStats.cost || 0);
+            const profit = parseFloat(marginStats.profit || 0);
+            const marginPercent = parseFloat(marginStats.marginPercent || 0);
+
+            document.getElementById('marginPercentText').textContent = `${marginPercent.toFixed(1)}%`;
+            document.getElementById('marginCostValue').textContent = formatPrice(cost);
+            document.getElementById('marginProfitValue').textContent = formatPrice(profit);
+
+            if (marginChartInstance) marginChartInstance.destroy();
+
+            marginChartInstance = new Chart(canvas, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Estimated Cost', 'Net Profit'],
+                    datasets: [{
+                        data: [cost, profit],
+                        backgroundColor: ['#e74c3c', '#2ecc71'],
+                        borderWidth: 1,
+                        borderColor: '#1e1e32'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return ` ${context.label}: ${formatPrice(context.raw)}`;
+                                }
+                            }
+                        }
+                    },
+                    cutout: '75%'
+                }
+            });
+        }
+
+        let eventSource = null;
+
+        function setupSSE() {
+            if (eventSource) {
+                eventSource.close();
+            }
+            eventSource = new EventSource('/api/events/subscribe');
+            eventSource.onmessage = (event) => {
+                try {
+                    const payload = JSON.parse(event.data);
+                    console.log("SSE Event Received:", payload);
+                    if (payload.type === 'ORDER_CREATED' || payload.type === 'ORDER_UPDATED') {
+                        loadStats();
+                    }
+                } catch (e) {
+                    console.error("Failed to parse SSE event data", e);
+                }
+            };
+            eventSource.onerror = (err) => {
+                console.warn("SSE connection lost. EventSource handles reconnect automatically.", err);
+            };
+        }
+
+        function handleVisibilityChange() {
+            if (document.hidden) {
+                if (eventSource) {
+                    console.log("Tab hidden, closing SSE connection.");
+                    eventSource.close();
+                    eventSource = null;
+                }
+            } else {
+                console.log("Tab visible, reconnecting SSE and reloading data.");
+                loadStats();
+                setupSSE();
+            }
+        }
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+    </script>
+
+</body>
+</html>

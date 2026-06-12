@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Browse our full restaurant menu — appetizers, main courses, pizza, pasta, drinks, and desserts.">
+    <title>Menu — Flavour Haven</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/customer.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <a href="/" class="navbar-brand"><i class="fas fa-fire brand-icon"></i> Flavour Haven</a>
+            <button class="menu-toggle" id="menuToggle"><i class="fas fa-bars"></i></button>
+            <ul class="navbar-nav" id="navMenu">
+                <li><a href="/"><i class="fas fa-home"></i> Home</a></li>
+                <li><a href="/menu.html" class="active"><i class="fas fa-utensils"></i> Menu</a></li>
+                <li><a href="/cart.html" class="cart-badge"><i class="fas fa-shopping-cart"></i> Cart <span class="cart-count" style="display:none">0</span></a></li>
+                <li><a href="/orders.html"><i class="fas fa-receipt"></i> Order Status</a></li>
+                <li id="authNav"><a href="/login.html" class="btn btn-primary btn-sm"><i class="fas fa-sign-in-alt"></i> Login</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="page-content">
+        <div class="container">
+            <!-- Staff Order Mode Banner -->
+            <div id="staffOrderBanner" style="display:none; background:rgba(232, 126, 4, 0.12); border:1px solid var(--primary); padding:12px 18px; border-radius:10px; margin-bottom:20px; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                <div>
+                    <span style="font-weight:600; color:var(--text); font-size:0.95rem;"><i class="fas fa-utensils" style="color:var(--primary); margin-right:8px;"></i> POS Order: <span id="staffOrderLabel" style="color:var(--primary); font-weight:700;">Table #1</span></span>
+                </div>
+                <button class="btn btn-ghost btn-sm" onclick="cancelStaffOrder()"><i class="fas fa-times-circle"></i> Cancel Order</button>
+            </div>
+
+            <div class="section-header">
+                <div>
+                    <h1 class="section-title">Our Menu</h1>
+                    <p class="section-subtitle">Explore our carefully curated dishes</p>
+                </div>
+            </div>
+
+            <!-- Search -->
+            <div class="search-bar">
+                <i class="fas fa-search"></i>
+                <input type="text" id="searchInput" placeholder="Search dishes...">
+            </div>
+
+            <!-- Category Tabs -->
+            <div class="category-tabs" id="categoryTabs">
+                <button class="category-tab active" data-id="all"><i class="fas fa-th"></i> All</button>
+            </div>
+
+            <!-- Menu Grid -->
+            <div class="menu-grid" id="menuGrid">
+                <div class="spinner"></div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <div class="container"><p><i class="fas fa-fire" style="color:var(--primary)"></i> Flavour Haven — Crafted with passion</p></div>
+    </footer>
+
+    <script src="/js/api.js"></script>
+    <script src="/js/utils.js"></script>
+    <script>
+        let allItems = [];
+        let categories = [];
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            // Check Staff Order Mode
+            const tableId = sessionStorage.getItem('pos_table_id');
+            const tableNum = sessionStorage.getItem('pos_table_number');
+            const walkin = sessionStorage.getItem('pos_walkin');
+
+            if (tableId) {
+                const banner = document.getElementById('staffOrderBanner');
+                document.getElementById('staffOrderLabel').textContent = `Dine-in (Table #${tableNum})`;
+                banner.style.display = 'flex';
+            } else if (walkin) {
+                const banner = document.getElementById('staffOrderBanner');
+                document.getElementById('staffOrderLabel').textContent = `Walk-in Takeaway`;
+                banner.style.display = 'flex';
+            }
+
+            // Load categories
+            const catRes = await API.get('/api/menu/categories');
+            if (catRes && catRes.success) {
+                categories = catRes.data;
+                const tabs = document.getElementById('categoryTabs');
+                categories.forEach(cat => {
+                    tabs.innerHTML += `<button class="category-tab" data-id="${cat.id}"><i class="fas ${cat.iconClass || 'fa-tag'}"></i> ${cat.name}</button>`;
+                });
+
+                // Tab click handlers
+                tabs.querySelectorAll('.category-tab').forEach(tab => {
+                    tab.addEventListener('click', () => {
+                        tabs.querySelectorAll('.category-tab').forEach(t => t.classList.remove('active'));
+                        tab.classList.add('active');
+                        filterItems(tab.dataset.id);
+                    });
+                });
+            }
+
+            // Load menu items
+            const res = await API.get('/api/menu?availableOnly=true');
+            if (res && res.success) {
+                allItems = res.data;
+                renderItems(allItems);
+            }
+
+            // Search
+            document.getElementById('searchInput').addEventListener('input', debounce(async (e) => {
+                const q = e.target.value.trim();
+                if (q.length > 0) {
+                    const res = await API.get(`/api/menu?search=${encodeURIComponent(q)}`);
+                    if (res && res.success) renderItems(res.data);
+                } else {
+                    renderItems(allItems);
+                }
+            }, 300));
+
+            // Auth
+            const user = await checkAuth();
+            if (user) {
+                document.getElementById('authNav').innerHTML = `<a href="/api/auth/logout" class="btn btn-ghost btn-sm">Logout</a>`;
+            }
+        });
+
+        function cancelStaffOrder() {
+            const isWalkin = sessionStorage.getItem('pos_walkin');
+            sessionStorage.removeItem('pos_table_id');
+            sessionStorage.removeItem('pos_table_number');
+            sessionStorage.removeItem('pos_walkin');
+            if (isWalkin) {
+                window.location.href = '/pos/billing.html';
+            } else {
+                window.location.href = '/pos/tables.html';
+            }
+        }
+
+        function filterItems(categoryId) {
+            if (categoryId === 'all') {
+                renderItems(allItems);
+            } else {
+                renderItems(allItems.filter(i => i.categoryId == categoryId));
+            }
+        }
+
+        function renderItems(items) {
+            const grid = document.getElementById('menuGrid');
+            if (items.length === 0) {
+                grid.innerHTML = '<div class="empty-state"><i class="fas fa-search"></i><h3>No items found</h3><p>Try a different search or category</p></div>';
+                return;
+            }
+            grid.innerHTML = items.map(item => `
+                <div class="food-card">
+                    <div class="food-card-img">
+                        <img src="${item.imageUrl || 'https://placehold.co/400x300/1a1a2e/e87e04?text=No+Image'}" alt="${item.name}" loading="lazy" onerror="this.onerror=null; this.src=getSvgPlaceholder('${item.categoryName}')">
+                        <span class="category-label">${item.categoryName}</span>
+                    </div>
+                    <div class="food-card-body">
+                        <h3 class="food-card-name">${item.name}</h3>
+                        <p class="food-card-desc">${item.description || ''}</p>
+                        <div class="food-card-footer">
+                            <span class="food-card-price">${formatPrice(item.price)}</span>
+                            <button class="add-to-cart-btn" onclick="addToCart(${item.id}, '${item.name.replace(/'/g,"\\'")}', '${item.imageUrl || ''}', ${item.price})">
+                                <i class="fas fa-plus"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function addToCart(id, name, img, price) {
+            Cart.addItem({ menuItemId: id, menuItemName: name, menuItemImage: img, unitPrice: price });
+            showToast(`${name} added to cart!`, 'success');
+        }
+    </script>
+</body>
+</html>

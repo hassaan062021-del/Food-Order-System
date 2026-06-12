@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reports & Analytics — Flavour Haven</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/pos.css">
+    <style>
+        .reports-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+        .report-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 16px;
+        }
+        .report-card h3 {
+            margin: 0;
+            font-size: 1.15rem;
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .report-card h3 i {
+            color: var(--primary);
+        }
+        .report-card p {
+            margin: 0;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            line-height: 1.4;
+        }
+        .report-inputs {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .report-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .preview-panel {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 24px;
+            display: none;
+            margin-top: 24px;
+        }
+        .preview-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 12px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="pos-layout">
+        <!-- Sidebar -->
+        <div class="pos-sidebar">
+            <div class="sidebar-brand">
+                <h2><i class="fas fa-fire"></i> Flavour Haven</h2>
+                <small>Staff POS Panel</small>
+            </div>
+            <ul class="sidebar-nav">
+                <li><a href="/pos/index.html"><i class="fas fa-chart-line"></i> Dashboard</a></li>
+                <li><a href="/pos/tables.html"><i class="fas fa-chair"></i> Tables</a></li>
+                <li><a href="/pos/orders.html"><i class="fas fa-list-check"></i> Orders</a></li>
+                <li><a href="/pos/menu-manage.html"><i class="fas fa-utensils"></i> Menu Items</a></li>
+                <li><a href="/pos/inventory.html"><i class="fas fa-boxes-stacked"></i> Inventory</a></li>
+                <li><a href="/pos/shifts.html"><i class="fas fa-cash-register"></i> Shift Drawer</a></li>
+                <li><a href="/pos/billing.html"><i class="fas fa-calculator"></i> Billing</a></li>
+                <li><a href="/pos/reports.html" class="active"><i class="fas fa-chart-pie"></i> Reports</a></li>
+                <li><a href="/pos/users.html" id="staffLink"><i class="fas fa-user-gear"></i> Staff</a></li>
+            </ul>
+            <div class="sidebar-footer">
+                <div class="sidebar-user">
+                    <div class="avatar" id="userAvatar">S</div>
+                    <div class="user-info">
+                        <div class="user-name" id="userName">Staff Member</div>
+                        <div class="user-role" id="userRole">Manager</div>
+                    </div>
+                </div>
+                <a href="/api/auth/logout" class="btn btn-ghost btn-sm mt-1" style="width: 100%; display: flex; align-items:center; justify-content:center; gap: 8px;"><i class="fas fa-sign-out-alt"></i> Logout</a>
+            </div>
+        </div>
+
+        <!-- Main Panel -->
+        <div class="pos-main">
+            <div class="pos-header">
+                <div class="pos-title">
+                    <h1>Reports & Analytics</h1>
+                    <small>Generate detailed PDF reports and view real-time restaurant performance</small>
+                </div>
+            </div>
+
+            <!-- Reports Selection Grid -->
+            <div class="reports-grid">
+                <!-- Daily Sales -->
+                <div class="report-card">
+                    <div>
+                        <h3><i class="fas fa-calendar-day"></i> Daily Sales Report</h3>
+                        <p style="margin: 8px 0 16px;">Sales totals, order counts, tax breakdown, and payment methods for a specific day.</p>
+                    </div>
+                    <div class="report-inputs">
+                        <label class="form-label">Select Date</label>
+                        <input type="date" class="form-control" id="dailyDate">
+                    </div>
+                    <div class="report-actions">
+                        <button class="btn btn-outline btn-sm" style="flex:1" onclick="previewDailyReport()"><i class="fas fa-eye"></i> View</button>
+                        <button class="btn btn-primary btn-sm" style="flex:1" onclick="downloadDailyReport()"><i class="fas fa-file-pdf"></i> PDF</button>
+                    </div>
+                </div>
+
+                <!-- Monthly Revenue -->
+                <div class="report-card">
+                    <div>
+                        <h3><i class="fas fa-calendar-alt"></i> Monthly Revenue Report</h3>
+                        <p style="margin: 8px 0 16px;">Monthly financial health, total revenue, tax receipts, and average transaction values.</p>
+                    </div>
+                    <div class="report-inputs" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                        <div>
+                            <label class="form-label">Year</label>
+                            <select class="form-control" id="monthlyYear">
+                                <option value="2026">2026</option>
+                                <option value="2025">2025</option>
+                                <option value="2024">2024</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="form-label">Month</label>
+                            <select class="form-control" id="monthlyMonth">
+                                <option value="6">June</option>
+                                <option value="5">May</option>
+                                <option value="4">April</option>
+                                <option value="3">March</option>
+                                <option value="2">February</option>
+                                <option value="1">January</option>
+                                <option value="12">December</option>
+                                <option value="11">November</option>
+                                <option value="10">October</option>
+                                <option value="9">September</option>
+                                <option value="8">August</option>
+                                <option value="7">July</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="report-actions">
+                        <button class="btn btn-outline btn-sm" style="flex:1" onclick="previewMonthlyReport()"><i class="fas fa-eye"></i> View</button>
+                        <button class="btn btn-primary btn-sm" style="flex:1" onclick="downloadMonthlyReport()"><i class="fas fa-file-pdf"></i> PDF</button>
+                    </div>
+                </div>
+
+                <!-- Top Items -->
+                <div class="report-card">
+                    <div>
+                        <h3><i class="fas fa-utensils"></i> Top Selling Items</h3>
+                        <p style="margin: 8px 0 16px;">Breakdown of bestselling food items, total quantity sold, and generated revenue.</p>
+                    </div>
+                    <div class="report-inputs" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                        <div>
+                            <label class="form-label">Start Date</label>
+                            <input type="date" class="form-control" id="topStartDate">
+                        </div>
+                        <div>
+                            <label class="form-label">End Date</label>
+                            <input type="date" class="form-control" id="topEndDate">
+                        </div>
+                    </div>
+                    <div class="report-actions">
+                        <button class="btn btn-outline btn-sm" style="flex:1" onclick="previewTopItems()"><i class="fas fa-eye"></i> View</button>
+                        <button class="btn btn-primary btn-sm" style="flex:1" onclick="downloadTopItems()"><i class="fas fa-file-pdf"></i> PDF</button>
+                    </div>
+                </div>
+
+                <!-- Staff Performance -->
+                <div class="report-card">
+                    <div>
+                        <h3><i class="fas fa-people-carry"></i> Staff Performance</h3>
+                        <p style="margin: 8px 0 16px;">Orders fulfilled, average preparation feedback, and revenue metrics by staff account.</p>
+                    </div>
+                    <div class="report-inputs" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                        <div>
+                            <label class="form-label">Start Date</label>
+                            <input type="date" class="form-control" id="staffStartDate">
+                        </div>
+                        <div>
+                            <label class="form-label">End Date</label>
+                            <input type="date" class="form-control" id="staffEndDate">
+                        </div>
+                    </div>
+                    <div class="report-actions">
+                        <button class="btn btn-outline btn-sm" style="flex:1" onclick="previewStaffPerformance()"><i class="fas fa-eye"></i> View</button>
+                        <button class="btn btn-primary btn-sm" style="flex:1" onclick="downloadStaffPerformance()"><i class="fas fa-file-pdf"></i> PDF</button>
+                    </div>
+                </div>
+
+                <!-- Table Occupancy -->
+                <div class="report-card">
+                    <div>
+                        <h3><i class="fas fa-chair"></i> Table Occupancy</h3>
+                        <p style="margin: 8px 0 16px;">Utilization statistics showing available tables vs currently occupied tables.</p>
+                    </div>
+                    <div style="flex:1; display:flex; align-items:center; justify-content:center; color:var(--text-muted); font-size:0.8rem">
+                        <i class="fas fa-info-circle"></i> Live Snapshot
+                    </div>
+                    <div class="report-actions">
+                        <button class="btn btn-outline btn-sm" style="flex:1" onclick="previewTableOccupancy()"><i class="fas fa-eye"></i> View</button>
+                        <button class="btn btn-primary btn-sm" style="flex:1" onclick="downloadTableOccupancy()"><i class="fas fa-file-pdf"></i> PDF</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Preview Panel -->
+            <div class="preview-panel" id="previewPanel">
+                <div class="preview-header">
+                    <h3 id="previewTitle">Report Preview</h3>
+                    <button class="btn btn-ghost btn-sm" onclick="closePreview()"><i class="fas fa-times"></i> Close</button>
+                </div>
+                <div id="previewContent">
+                    <!-- Preview content loaded dynamically -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/api.js"></script>
+    <script src="/js/utils.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            const user = await checkAuth();
+            if (!user) {
+                window.location.href = '/login.html';
+                return;
+            }
+
+            if (user.role !== 'ROLE_ADMIN') {
+                const staffLink = document.getElementById('staffLink');
+                if (staffLink) staffLink.parentElement.style.display = 'none';
+            }
+
+            document.getElementById('userName').textContent = user.fullName;
+            document.getElementById('userRole').textContent = user.role.replace('ROLE_', '');
+            document.getElementById('userAvatar').textContent = user.fullName.charAt(0).toUpperCase();
+
+            // Set default date values
+            const todayStr = new Date().toISOString().split('T')[0];
+            document.getElementById('dailyDate').value = todayStr;
+            document.getElementById('topStartDate').value = todayStr;
+            document.getElementById('topEndDate').value = todayStr;
+            document.getElementById('staffStartDate').value = todayStr;
+            document.getElementById('staffEndDate').value = todayStr;
+            document.getElementById('monthlyMonth').value = new Date().getMonth() + 1;
+            document.getElementById('monthlyYear').value = new Date().getFullYear();
+        });
+
+        function closePreview() {
+            document.getElementById('previewPanel').style.display = 'none';
+        }
+
+        async function triggerPDFDownload(url, filename) {
+            try {
+                showToast('Generating report PDF...', 'info');
+                const response = await fetch(url, { headers: { 'Credentials': 'same-origin' } });
+                if (response.status === 200) {
+                    const blob = await response.blob();
+                    downloadPdf(blob, filename);
+                    showToast('PDF downloaded successfully!', 'success');
+                } else {
+                    showToast('Failed to generate PDF report.', 'error');
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('Error downloading report.', 'error');
+            }
+        }
+
+        // ── Daily Sales ──
+        async function previewDailyReport() {
+            const date = document.getElementById('dailyDate').value;
+            const res = await API.get(`/api/reports/daily-sales?date=${date}`);
+            if (res && res.success) {
+                const data = res.data;
+                const panel = document.getElementById('previewPanel');
+                const content = document.getElementById('previewContent');
+                document.getElementById('previewTitle').textContent = `Daily Sales Preview (${date})`;
+
+                content.innerHTML = `
+                    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; margin-bottom:20px;">
+                        <div style="background:rgba(255,255,255,0.02); padding:16px; border-radius:8px; text-align:center;">
+                            <span class="form-label">Total Revenue</span>
+                            <h2 style="color:var(--primary); margin-top:6px;">${formatPrice(data.totalRevenue || 0)}</h2>
+                        </div>
+                        <div style="background:rgba(255,255,255,0.02); padding:16px; border-radius:8px; text-align:center;">
+                            <span class="form-label">Total Orders</span>
+                            <h2 style="margin-top:6px;">${data.totalOrders || 0}</h2>
+                        </div>
+                        <div style="background:rgba(255,255,255,0.02); padding:16px; border-radius:8px; text-align:center;">
+                            <span class="form-label">Average Order Value</span>
+                            <h2 style="color:var(--success); margin-top:6px;">${formatPrice(data.averageOrderValue || 0)}</h2>
+                        </div>
+                    </div>
+                `;
+                panel.style.display = 'block';
+            } else {
+                showToast(res?.message || 'Failed to fetch daily sales.', 'error');
+            }
+        }
+
+        function downloadDailyReport() {
+            const date = document.getElementById('dailyDate').value;
+            triggerPDFDownload(`/api/reports/daily-sales/pdf?date=${date}`, `daily-sales-${date}.pdf`);
+        }
+
+        // ── Monthly Revenue ──
+        async function previewMonthlyReport() {
+            const year = document.getElementById('monthlyYear').value;
+            const month = document.getElementById('monthlyMonth').value;
+            const res = await API.get(`/api/reports/monthly-revenue?year=${year}&month=${month}`);
+            
+            if (res && res.success) {
+                const data = res.data;
+                const panel = document.getElementById('previewPanel');
+                const content = document.getElementById('previewContent');
+                document.getElementById('previewTitle').textContent = `Monthly Revenue Preview (${month}/${year})`;
+
+                content.innerHTML = `
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:20px;">
+                        <div style="background:rgba(255,255,255,0.02); padding:16px; border-radius:8px; text-align:center;">
+                            <span class="form-label">Monthly Total Revenue</span>
+                            <h2 style="color:var(--primary); margin-top:6px;">${formatPrice(data.totalRevenue || 0)}</h2>
+                        </div>
+                        <div style="background:rgba(255,255,255,0.02); padding:16px; border-radius:8px; text-align:center;">
+                            <span class="form-label">Monthly Total Orders</span>
+                            <h2 style="margin-top:6px;">${data.totalOrders || 0}</h2>
+                        </div>
+                    </div>
+                `;
+                panel.style.display = 'block';
+            } else {
+                showToast(res?.message || 'Failed to fetch monthly revenue.', 'error');
+            }
+        }
+
+        function downloadMonthlyReport() {
+            const year = document.getElementById('monthlyYear').value;
+            const month = document.getElementById('monthlyMonth').value;
+            triggerPDFDownload(`/api/reports/monthly-revenue/pdf?year=${year}&month=${month}`, `monthly-revenue-${year}-${month}.pdf`);
+        }
+
+        // ── Top Selling Items ──
+        async function previewTopItems() {
+            const start = document.getElementById('topStartDate').value;
+            const end = document.getElementById('topEndDate').value;
+            const res = await API.get(`/api/reports/top-items?startDate=${start}&endDate=${end}`);
+            
+            if (res && res.success) {
+                const items = res.data;
+                const panel = document.getElementById('previewPanel');
+                const content = document.getElementById('previewContent');
+                document.getElementById('previewTitle').textContent = 'Top Selling Items Preview';
+
+                if (items.length === 0) {
+                    content.innerHTML = '<p style="color:var(--text-muted); text-align:center;">No sales recorded in this date range.</p>';
+                } else {
+                    content.innerHTML = `
+                        <div class="table-container">
+                            <table class="table">
+                                <thead>
+                                    <tr>
+                                        <th>Rank</th>
+                                        <th>Item Name</th>
+                                        <th>Quantity Sold</th>
+                                        <th>Total Revenue</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${items.map((i, idx) => `
+                                        <tr>
+                                            <td><strong>#${idx + 1}</strong></td>
+                                            <td>${i.name || i.itemName}</td>
+                                            <td>${i.quantity}</td>
+                                            <td class="price">${formatPrice(i.revenue)}</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    `;
+                }
+                panel.style.display = 'block';
+            } else {
+                showToast(res?.message || 'Failed to fetch top items.', 'error');
+            }
+        }
+
+        function downloadTopItems() {
+            const start = document.getElementById('topStartDate').value;
+            const end = document.getElementById('topEndDate').value;
+            triggerPDFDownload(`/api/reports/top-items/pdf?startDate=${start}&endDate=${end}`, 'top-items.pdf');
+        }
+
+        // ── Staff Performance ──
+        async function previewStaffPerformance() {
+            const start = document.getElementById('staffStartDate').value;
+            const end = document.getElementById('staffEndDate').value;
+            const res = await API.get(`/api/reports/staff-performance?startDate=${start}&endDate=${end}`);
+            
+            if (res && res.success) {
+                const staff = res.data;
+                const panel = document.getElementById('previewPanel');
+                const content = document.getElementById('previewContent');
+                document.getElementById('previewTitle').textContent = 'Staff Performance Preview';
+
+                if (staff.length === 0) {
+                    content.innerHTML = '<p style="color:var(--text-muted); text-align:center;">No orders handled by staff in this date range.</p>';
+                } else {
+                    content.innerHTML = `
+                        <div class="table-container">
+                            <table class="table">
+                                <thead>
+                                    <tr>
+                                        <th>Staff Name</th>
+                                        <th>Role</th>
+                                        <th>Orders Handled</th>
+                                        <th>Total Revenue Generated</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${staff.map(s => `
+                                        <tr>
+                                            <td><strong>${s.staffName}</strong></td>
+                                            <td>${s.role.replace('ROLE_', '')}</td>
+                                            <td>${s.ordersCount}</td>
+                                            <td class="price">${formatPrice(s.totalRevenue)}</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    `;
+                }
+                panel.style.display = 'block';
+            } else {
+                showToast(res?.message || 'Failed to fetch staff performance.', 'error');
+            }
+        }
+
+        function downloadStaffPerformance() {
+            const start = document.getElementById('staffStartDate').value;
+            const end = document.getElementById('staffEndDate').value;
+            triggerPDFDownload(`/api/reports/staff-performance/pdf?startDate=${start}&endDate=${end}`, 'staff-performance.pdf');
+        }
+
+        // ── Table Occupancy ──
+        async function previewTableOccupancy() {
+            const res = await API.get('/api/reports/table-occupancy');
+            if (res && res.success) {
+                const data = res.data;
+                const panel = document.getElementById('previewPanel');
+                const content = document.getElementById('previewContent');
+                document.getElementById('previewTitle').textContent = 'Table Occupancy Live Preview';
+
+                content.innerHTML = `
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:20px;">
+                        <div style="background:rgba(255,255,255,0.02); padding:16px; border-radius:8px; text-align:center;">
+                            <span class="form-label">Occupied Tables</span>
+                            <h2 style="color:var(--danger); margin-top:6px;">${data.occupiedTables || 0}</h2>
+                        </div>
+                        <div style="background:rgba(255,255,255,0.02); padding:16px; border-radius:8px; text-align:center;">
+                            <span class="form-label">Available Tables</span>
+                            <h2 style="color:var(--success); margin-top:6px;">${data.availableTables || 0}</h2>
+                        </div>
+                    </div>
+                `;
+                panel.style.display = 'block';
+            } else {
+                showToast(res?.message || 'Failed to fetch table occupancy.', 'error');
+            }
+        }
+
+        function downloadTableOccupancy() {
+            triggerPDFDownload('/api/reports/table-occupancy/pdf', 'table-occupancy.pdf');
+        }
+    </script>
+</body>
+</html>

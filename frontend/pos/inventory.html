@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inventory & Recipes — Flavour Haven</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/pos.css">
+    <style>
+        .inventory-grid {
+            display: grid;
+            grid-template-columns: 1.2fr 0.8fr;
+            gap: 24px;
+            margin-top: 20px;
+        }
+        @media (max-width: 992px) {
+            .inventory-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .recipe-builder-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 24px;
+        }
+        .ingredient-warning {
+            background: rgba(231, 76, 60, 0.1);
+            border: 1px solid var(--danger);
+            color: var(--danger);
+            font-weight: 600;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+        }
+        .recipe-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 8px;
+        }
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.6);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            backdrop-filter: blur(5px);
+        }
+        .modal-content {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            width: 100%;
+            max-width: 400px;
+            padding: 30px;
+            box-shadow: var(--shadow-lg);
+            position: relative;
+        }
+        .close-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-size: 1.2rem;
+            cursor: pointer;
+        }
+        .close-btn:hover { color: var(--text); }
+        .modal-title {
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin-bottom: 20px;
+            color: var(--text);
+        }
+        .form-group {
+            margin-bottom: 16px;
+        }
+        .form-label {
+            display: block;
+            margin-bottom: 6px;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+        }
+        .form-control {
+            width: 100%;
+            padding: 10px 14px;
+            border-radius: 8px;
+            background: rgba(10, 10, 25, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: var(--text);
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+        .form-control:focus {
+            outline: none;
+            border-color: var(--primary);
+            background: rgba(10, 10, 25, 0.8);
+        }
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            margin-top: 24px;
+        }
+    </style>
+</head>
+<body>
+    <div class="pos-layout">
+        <!-- Sidebar -->
+        <div class="pos-sidebar">
+            <div class="sidebar-brand">
+                <h2><i class="fas fa-fire"></i> Flavour Haven</h2>
+                <small>Staff POS Panel</small>
+            </div>
+            <ul class="sidebar-nav">
+                <li><a href="/pos/index.html"><i class="fas fa-chart-line"></i> Dashboard</a></li>
+                <li><a href="/pos/tables.html"><i class="fas fa-chair"></i> Tables</a></li>
+                <li><a href="/pos/orders.html"><i class="fas fa-list-check"></i> Orders</a></li>
+                <li><a href="/pos/menu-manage.html"><i class="fas fa-utensils"></i> Menu Items</a></li>
+                <li><a href="/pos/inventory.html" class="active"><i class="fas fa-boxes-stacked"></i> Inventory</a></li>
+                <li><a href="/pos/shifts.html"><i class="fas fa-cash-register"></i> Shift Drawer</a></li>
+                <li><a href="/pos/billing.html"><i class="fas fa-calculator"></i> Billing</a></li>
+                <li><a href="/pos/reports.html"><i class="fas fa-chart-pie"></i> Reports</a></li>
+                <li><a href="/pos/users.html" id="staffLink"><i class="fas fa-user-gear"></i> Staff</a></li>
+            </ul>
+            <div class="sidebar-footer">
+                <div class="sidebar-user">
+                    <div class="avatar" id="userAvatar">S</div>
+                    <div class="user-info">
+                        <div class="user-name" id="userName">Staff Member</div>
+                        <div class="user-role" id="userRole">Manager</div>
+                    </div>
+                </div>
+                <a href="/api/auth/logout" class="btn btn-ghost btn-sm mt-1" style="width: 100%; display: flex; align-items:center; justify-content:center; gap: 8px;"><i class="fas fa-sign-out-alt"></i> Logout</a>
+            </div>
+        </div>
+
+        <!-- Main Panel -->
+        <div class="pos-main">
+            <div class="pos-header">
+                <div class="pos-title">
+                    <h1>Inventory & Recipes</h1>
+                    <small>Track raw ingredients, restock inventory, and configure dish recipes</small>
+                </div>
+                <div style="display:flex; gap:12px; align-items:center;">
+                    <div id="branchSelectorGroup" style="display:none; align-items:center; gap:8px;">
+                        <span style="font-size:0.85rem; color:var(--text-muted)">Branch:</span>
+                        <select class="form-control" id="branchSelect" onchange="loadBranchInventory()" style="max-width:180px; padding:6px; font-size:0.85rem;">
+                            <!-- Seeded branches -->
+                        </select>
+                    </div>
+                    <button class="btn btn-outline" onclick="loadBranchInventory()"><i class="fas fa-sync"></i> Refresh</button>
+                </div>
+            </div>
+
+            <div class="inventory-grid">
+                <!-- Left: Ingredients Table -->
+                <div class="data-table-card">
+                    <h3 style="margin-bottom:16px;">Ingredient Stock Levels</h3>
+                    <div class="table-container">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>Ingredient Name</th>
+                                    <th>Stock Level</th>
+                                    <th>Unit</th>
+                                    <th>Min Level</th>
+                                    <th>Status</th>
+                                    <th style="text-align:right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="inventoryTableBody">
+                                <tr>
+                                    <td colspan="6" style="text-align:center;color:var(--text-muted)">Loading inventory...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Right: Recipe Builder -->
+                <div class="recipe-builder-card">
+                    <h3>Recipe Costing & Ingredients Builder</h3>
+                    <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:20px;">Link menu items directly to raw ingredients to automate inventory deduction on sales.</p>
+                    
+                    <div class="form-group">
+                        <label class="form-label" for="recipeItemSelect">Select Menu Item</label>
+                        <select id="recipeItemSelect" class="form-control" onchange="loadRecipe()">
+                            <option value="">-- Choose a dish --</option>
+                            <!-- Menu items loaded here -->
+                        </select>
+                    </div>
+
+                    <div id="recipeContainer" style="display:none">
+                        <h4 style="margin:20px 0 10px 0; font-size:0.9rem; color:var(--text)">Recipe Ingredients</h4>
+                        <div id="recipeRows" style="margin-bottom:16px;">
+                            <!-- Ingredient quantity inputs -->
+                        </div>
+                        <button class="btn btn-ghost btn-sm" onclick="addRecipeRow()"><i class="fas fa-plus"></i> Add Ingredient</button>
+                        
+                        <div style="margin-top:24px; display:flex; justify-content:flex-end;">
+                            <button class="btn btn-primary" onclick="saveRecipe()" id="saveRecipeBtn">Save Recipe</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Restock Modal -->
+    <div class="modal" id="restockModal">
+        <div class="modal-content">
+            <button class="close-btn" onclick="closeRestockModal()"><i class="fas fa-times"></i></button>
+            <div class="modal-title">Restock Ingredient</div>
+            <div class="form-group">
+                <label class="form-label">Ingredient</label>
+                <input type="text" id="restockIngredientName" class="form-control" disabled>
+                <input type="hidden" id="restockIngredientId">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Restock Quantity</label>
+                <div style="display:flex; gap:8px; align-items:center;">
+                    <input type="number" id="restockQuantity" class="form-control" placeholder="e.g. 50" min="0.001" step="0.001" required>
+                    <span id="restockUnit" style="font-weight:600; color:var(--primary)">kg</span>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-ghost" onclick="closeRestockModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="submitRestock()" id="restockSubmitBtn">Add Stock</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/api.js"></script>
+    <script src="/js/utils.js"></script>
+    <script>
+        let currentUser = null;
+        let ingredients = [];
+        let menuItems = [];
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            currentUser = await checkAuth();
+            if (!currentUser) {
+                window.location.href = '/login.html';
+                return;
+            }
+
+            if (currentUser.role !== 'ROLE_ADMIN') {
+                const staffLink = document.getElementById('staffLink');
+                if (staffLink) staffLink.parentElement.style.display = 'none';
+            }
+
+            document.getElementById('userName').textContent = currentUser.fullName;
+            document.getElementById('userRole').textContent = currentUser.role.replace('ROLE_', '');
+            document.getElementById('userAvatar').textContent = currentUser.fullName.charAt(0).toUpperCase();
+
+            // Load branches if admin
+            if (currentUser.role === 'ROLE_ADMIN') {
+                const branchGroup = document.getElementById('branchSelectorGroup');
+                branchGroup.style.display = 'flex';
+                await loadBranches();
+            }
+
+            await loadBranchInventory();
+            await loadMenuItems();
+        });
+
+        async function loadBranches() {
+            const res = await API.get('/api/branches');
+            if (res && res.success) {
+                const select = document.getElementById('branchSelect');
+                select.innerHTML = res.data.map(b => `<option value="${b.id}" ${b.id === currentUser.branchId ? 'selected' : ''}>${b.name}</option>`).join('');
+            }
+        }
+
+        async function loadBranchInventory() {
+            let branchId = currentUser.branchId;
+            if (currentUser.role === 'ROLE_ADMIN') {
+                branchId = document.getElementById('branchSelect').value || branchId;
+            }
+
+            const res = await API.get(`/api/inventory?branchId=${branchId}`);
+            const body = document.getElementById('inventoryTableBody');
+            
+            if (res && res.success) {
+                ingredients = res.data;
+                renderIngredients();
+            } else {
+                body.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--danger)">Failed to load inventory data.</td></tr>';
+            }
+        }
+
+        function renderIngredients() {
+            const body = document.getElementById('inventoryTableBody');
+            if (ingredients.length === 0) {
+                body.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">No ingredients in stock.</td></tr>';
+                return;
+            }
+
+            body.innerHTML = ingredients.map(i => {
+                const isLow = i.stockQuantity <= i.minStockLevel;
+                const status = isLow ? `<span class="ingredient-warning">LOW STOCK</span>` : `<span style="color:var(--success); font-weight:600; font-size:0.75rem;">GOOD</span>`;
+                return `
+                    <tr>
+                        <td><strong>${i.name}</strong></td>
+                        <td style="font-weight:700; color:${isLow ? 'var(--danger)' : 'var(--text)'}">${parseFloat(i.stockQuantity).toFixed(3)}</td>
+                        <td>${i.unit}</td>
+                        <td>${parseFloat(i.minStockLevel).toFixed(3)}</td>
+                        <td>${status}</td>
+                        <td style="text-align:right">
+                            <button class="btn btn-ghost btn-sm" onclick="openRestockModal(${i.id}, '${i.name}', '${i.unit}')"><i class="fas fa-plus"></i> Restock</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function loadMenuItems() {
+            const res = await API.get('/api/menu?availableOnly=false');
+            if (res && res.success) {
+                menuItems = res.data;
+                const select = document.getElementById('recipeItemSelect');
+                select.innerHTML = '<option value="">-- Choose a dish --</option>' + 
+                    menuItems.map(m => `<option value="${m.id}">${m.name} (${m.categoryName})</option>`).join('');
+            }
+        }
+
+        async function loadRecipe() {
+            const itemId = document.getElementById('recipeItemSelect').value;
+            const container = document.getElementById('recipeContainer');
+            if (!itemId) {
+                container.style.display = 'none';
+                return;
+            }
+
+            container.style.display = 'block';
+            const res = await API.get(`/api/inventory/recipe/${itemId}`);
+            const rows = document.getElementById('recipeRows');
+            rows.innerHTML = '';
+
+            if (res && res.success && res.data.length > 0) {
+                res.data.forEach(r => {
+                    addRecipeRow(r.ingredientId, r.quantityRequired);
+                });
+            } else {
+                addRecipeRow(); // start with one blank row
+            }
+        }
+
+        function addRecipeRow(ingredientId = '', quantity = '') {
+            const rows = document.getElementById('recipeRows');
+            const rowId = 'recipe_row_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+            
+            const div = document.createElement('div');
+            div.className = 'recipe-row';
+            div.id = rowId;
+
+            // Generate options based on available ingredients
+            const options = ingredients.map(i => `<option value="${i.id}" ${i.id === ingredientId ? 'selected' : ''}>${i.name} (${i.unit})</option>`).join('');
+
+            div.innerHTML = `
+                <select class="form-control recipe-ing-select" style="flex:2;" required>
+                    <option value="">-- Select Ingredient --</option>
+                    ${options}
+                </select>
+                <input type="number" class="form-control recipe-qty-input" style="flex:1;" placeholder="Qty" step="0.001" min="0.001" value="${quantity}" required>
+                <button class="btn btn-ghost" style="color:var(--danger); padding:8px;" onclick="document.getElementById('${rowId}').remove()"><i class="fas fa-trash"></i></button>
+            `;
+            rows.appendChild(div);
+        }
+
+        async function saveRecipe() {
+            const itemId = document.getElementById('recipeItemSelect').value;
+            const rows = document.querySelectorAll('.recipe-row');
+            const btn = document.getElementById('saveRecipeBtn');
+            
+            const recipes = [];
+            let valid = true;
+
+            rows.forEach(row => {
+                const ingredientId = row.querySelector('.recipe-ing-select').value;
+                const quantity = row.querySelector('.recipe-qty-input').value;
+
+                if (!ingredientId || !quantity || parseFloat(quantity) <= 0) {
+                    valid = false;
+                } else {
+                    recipes.push({
+                        ingredientId: parseInt(ingredientId),
+                        quantityRequired: parseFloat(quantity)
+                    });
+                }
+            });
+
+            if (!valid) {
+                showToast('Please specify valid ingredients and quantities.', 'error');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+
+            const res = await API.post(`/api/inventory/recipe/${itemId}`, recipes);
+            if (res && res.success) {
+                showToast('Recipe configured successfully!', 'success');
+            } else {
+                showToast(res?.message || 'Failed to update recipe.', 'error');
+            }
+            btn.disabled = false;
+            btn.innerHTML = 'Save Recipe';
+        }
+
+        function openRestockModal(id, name, unit) {
+            document.getElementById('restockIngredientId').value = id;
+            document.getElementById('restockIngredientName').value = name;
+            document.getElementById('restockUnit').textContent = unit;
+            document.getElementById('restockQuantity').value = '';
+            document.getElementById('restockModal').style.display = 'flex';
+        }
+
+        function closeRestockModal() {
+            document.getElementById('restockModal').style.display = 'none';
+        }
+
+        async function submitRestock() {
+            const id = document.getElementById('restockIngredientId').value;
+            const quantityStr = document.getElementById('restockQuantity').value;
+            const btn = document.getElementById('restockSubmitBtn');
+
+            if (!quantityStr || parseFloat(quantityStr) <= 0) {
+                showToast('Please enter a valid quantity.', 'error');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Restocking...';
+
+            const res = await API.post('/api/inventory/restock', {
+                ingredientId: parseInt(id),
+                quantity: parseFloat(quantityStr)
+            });
+
+            if (res && res.success) {
+                showToast('Stock added successfully!', 'success');
+                closeRestockModal();
+                loadBranchInventory();
+            } else {
+                showToast(res?.message || 'Failed to restock ingredient.', 'error');
+            }
+            btn.disabled = false;
+            btn.innerHTML = 'Add Stock';
+        }
+    </script>
+</body>
+</html>
